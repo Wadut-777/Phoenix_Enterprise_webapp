@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { seoFields, type Field } from '../lib/blockDefs';
 import { Badge, fmtDate, stateTone } from './ui';
 import { TemplateButton } from './TemplateButton';
+import { ApproveButton, MailStatus } from './Approval';
 
 export type Cfg = {
   endpoint: string;
@@ -31,6 +32,12 @@ const publish: Field[] = [
   { key: 'publishState', label: 'Status', type: 'select', options: [{ value: 'published', label: 'Published' }, { value: 'draft', label: 'Draft (hidden)' }, { value: 'scheduled', label: 'Scheduled' }] },
   { key: 'publishAt', label: 'Publish at (for scheduled)', type: 'datetime' },
 ];
+/** For content that needs an administrator's approval before going live. */
+const publishReview: Field[] = [
+  { key: 'publishState', label: 'Status', type: 'select', help: 'Editors who are not administrators: choosing Published or Scheduled sends the item for approval.', options: [{ value: 'published', label: 'Published' }, { value: 'in_review', label: 'Awaiting approval' }, { value: 'draft', label: 'Draft (hidden)' }, { value: 'scheduled', label: 'Scheduled' }] },
+  { key: 'publishAt', label: 'Publish at (for scheduled)', type: 'datetime' },
+];
+const alertField: Field = { key: 'sendAlert', label: 'Email subscribers when this goes live', type: 'bool', help: 'Sent once to confirmed subscribers, after the item is live. Needs email to be set up on the server.' };
 const seo: Field = { key: 'seo', label: 'SEO', type: 'group', fields: seoFields };
 const slug = text('slug', 'URL slug', { help: 'Used in the page address. Leave blank to generate from the title.' });
 const state = (i: any) => <Badge tone={stateTone(i.publishState)}>{i.publishState}</Badge>;
@@ -125,13 +132,14 @@ export const resources: Record<string, Cfg> = {
     columns: [{ label: 'Name', render: (i) => <strong>{i.name}</strong> }, { label: 'Status', render: activeBadge }, { label: 'Order', render: (i) => i.order }],
   },
   blogs: {
+    rowActions: (i) => <ApproveButton item={i} endpoint="blogs" />,
     endpoint: 'blogs', title: 'News & insights', singular: 'post', perm: 'content', versioned: true, duplicable: true,
     defaults: { type: 'news', publishState: 'draft', publishedAt: new Date().toISOString() },
     fields: [
       text('title', 'Title'), slug, { key: 'type', label: 'Section', type: 'select', options: [{ value: 'news', label: 'News & updates' }, { value: 'insight', label: 'Insights (blog)' }] },
       { key: 'excerpt', label: 'Excerpt', type: 'textarea' }, { key: 'coverImage', label: 'Cover image', type: 'image' },
       text('author', 'Author'), { key: 'content', label: 'Content (paragraphs)', type: 'paras', help: 'Start a paragraph with "## " for a sub-heading or "- " for a bullet.' },
-      { key: 'tags', label: 'Tags', type: 'tags' }, { key: 'publishedAt', label: 'Publish date', type: 'datetime' }, ...publish, seo,
+      { key: 'tags', label: 'Tags', type: 'tags' }, { key: 'publishedAt', label: 'Publish date', type: 'datetime' }, ...publishReview, seo,
     ],
     columns: [
       { label: 'Title', render: (i) => <strong>{i.title}</strong> }, { label: 'Section', render: (i) => i.type },
@@ -140,6 +148,7 @@ export const resources: Record<string, Cfg> = {
     filter: { key: 'type', label: 'Section', options: [{ value: 'news', label: 'News' }, { value: 'insight', label: 'Insights' }] },
   },
   notices: {
+    rowActions: (i) => <ApproveButton item={i} endpoint="notices" />,
     endpoint: 'notices', title: 'Notices', singular: 'notice', perm: 'content', versioned: true, duplicable: true,
     help: 'Pinned notices appear first and in the home-page notice strip. Set an expiry date to hide a notice automatically.',
     defaults: { category: 'General', publishState: 'published', noticeDate: new Date().toISOString(), pinned: false, important: false, attachments: [] },
@@ -150,7 +159,7 @@ export const resources: Record<string, Cfg> = {
       { key: 'attachments', label: 'Attachments (PDF, DOCX, XLSX)', type: 'list', itemLabel: 'Attachment', fields: [text('label', 'Label'), { key: 'url', label: 'File', type: 'file' }] },
       { key: 'noticeDate', label: 'Notice date', type: 'datetime' }, { key: 'expiryDate', label: 'Hide after (optional)', type: 'datetime' },
       { key: 'pinned', label: 'Pin to top', type: 'bool' }, { key: 'important', label: 'Mark as important', type: 'bool' },
-      ...publish, seo,
+      alertField, ...publishReview, seo,
     ],
     columns: [
       { label: 'Title', render: (i) => <strong>{i.title}{i.pinned ? ' 📌' : ''}</strong> }, { label: 'Category', render: (i) => i.category },
@@ -158,6 +167,7 @@ export const resources: Record<string, Cfg> = {
     ],
   },
   tenders: {
+    rowActions: (i) => <ApproveButton item={i} endpoint="tenders" />,
     endpoint: 'tenders', title: 'Tenders', singular: 'tender', perm: 'content', versioned: true, duplicable: true,
     help: 'Open tenders show as closed automatically after the closing date. Upload tender documents in the Media library first, then attach them here.',
     defaults: { category: 'General', status: 'open', publishState: 'published', publishedAt: new Date().toISOString(), documents: [], corrigenda: [] },
@@ -172,7 +182,7 @@ export const resources: Record<string, Cfg> = {
       { key: 'outcomeNote', label: 'Outcome note (shown on the page, e.g. after award)', type: 'textarea' },
       { key: 'documents', label: 'Tender documents (PDF, DOCX, XLSX)', type: 'list', itemLabel: 'Document', fields: [text('label', 'Label'), { key: 'url', label: 'File', type: 'file' }] },
       { key: 'corrigenda', label: 'Corrigenda & updates', type: 'list', itemLabel: 'Update', fields: [text('title', 'Title'), { key: 'date', label: 'Date', type: 'date' }, { key: 'url', label: 'File (optional)', type: 'file' }] },
-      ...publish, seo,
+      alertField, ...publishReview, seo,
     ],
     columns: [
       { label: 'Title', render: (i) => <strong>{i.title}</strong> }, { label: 'Ref', render: (i) => i.tenderNo },
@@ -180,6 +190,17 @@ export const resources: Record<string, Cfg> = {
       { label: 'Closes', render: (i) => fmtDate(i.closingDate) }, { label: 'State', render: state },
     ],
     filter: { key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }, { value: 'awarded', label: 'Awarded' }, { value: 'cancelled', label: 'Cancelled' }] },
+  },
+  subscribers: {
+    endpoint: 'subscribers', title: 'Email subscribers', singular: 'subscriber', perm: 'enquiries', canCreate: false,
+    toolbar: <MailStatus />,
+    help: 'People who asked for email alerts. Only confirmed subscribers receive alerts; everyone is asked to confirm first.',
+    fields: [text('email', 'Email'), { key: 'topics', label: 'Topics', type: 'tags', help: 'notices, tenders' }, { key: 'confirmed', label: 'Confirmed', type: 'bool' }],
+    columns: [
+      { label: 'Email', render: (i) => <strong>{i.email}</strong> }, { label: 'Topics', render: (i) => (i.topics || []).join(', ') },
+      { label: 'Status', render: (i) => (i.confirmed ? <Badge tone="green">Confirmed</Badge> : <Badge tone="amber">Awaiting confirmation</Badge>) },
+      { label: 'Joined', render: (i) => fmtDate(i.createdAt) },
+    ],
   },
   testimonials: {
     endpoint: 'testimonials', title: 'Testimonials', singular: 'testimonial', perm: 'content', defaults: { active: true, order: 0 },

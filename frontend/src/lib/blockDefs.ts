@@ -245,6 +245,11 @@ export const blockDefs: Record<string, BlockDef> = {
     fields: head,
     defaults: () => ({ eyebrow: 'Procurement', heading: 'Tender calendar', intro: '' }),
   },
+  subscribe: {
+    label: 'Email alerts sign-up', description: 'Visitors subscribe to notice and tender alerts (they confirm by email).',
+    fields: [{ key: 'heading', label: 'Heading', type: 'text' }, { key: 'notices', label: 'Offer notice alerts', type: 'bool' }, { key: 'tenders', label: 'Offer tender alerts', type: 'bool' }],
+    defaults: () => ({ heading: 'Get alerts by email', notices: true, tenders: true }),
+  },
   noticeTicker: {
     label: 'Notice strip', description: 'A slim bar of the latest or pinned notices.',
     fields: [

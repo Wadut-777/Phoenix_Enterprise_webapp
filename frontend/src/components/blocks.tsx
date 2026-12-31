@@ -981,7 +981,7 @@ import { IndustriesList } from '../pages/industries';
 import { JobsList } from '../pages/careers';
 import { BlogGrid } from '../pages/blog';
 import { ContactBody, FaqsBody } from '../pages/core';
-import { NoticesList, NoticeStrip, TendersList } from '../pages/notices';
+import { NoticesList, NoticeStrip, SubscribeBox, TendersList } from '../pages/notices';
 
 /* ---------------- page header (inline-editable title area) ---------------- */
 function PageHeader({ p, style }: { p: P; style?: P }) {
@@ -1027,6 +1027,15 @@ function Listing({ p, style }: { p: P; style?: P }) {
   );
 }
 
+function Subscribe({ p, style }: { p: P; style?: P }) {
+  const topics = [p.notices !== false && 'notices', p.tenders !== false && 'tenders'].filter(Boolean) as ('notices' | 'tenders')[];
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site max-w-2xl"><SubscribeBox topics={topics.length ? topics : ['notices']} heading={p.heading || 'Get alerts by email'} /></div>
+    </Wrap>
+  );
+}
+
 function NoticeTickerBlock({ p }: { p: P }) {
   return <NoticeStrip heading={p.heading} limit={p.limit ? +p.limit : 5} pinnedOnly={!!p.pinnedOnly} />;
 }
@@ -1068,6 +1077,7 @@ const registry: Record<string, (a: { p: P; style?: P; id?: string }) => JSX.Elem
   quoteWizard: QuoteWizard,
   projectMap: ProjectMap,
   tenderCalendar: TenderCalendar,
+  subscribe: Subscribe,
 };
 
 export function BlockRenderer({ blocks }: { blocks: Block[] }) {

@@ -16,7 +16,7 @@ const seo = new Schema(
 );
 
 const publishFields = {
-  publishState: { type: String, enum: ['draft', 'published', 'scheduled'], default: 'published', index: true },
+  publishState: { type: String, enum: ['draft', 'in_review', 'published', 'scheduled'], default: 'published', index: true },
   publishAt: Date,
 };
 
@@ -172,6 +172,9 @@ export const Notice = def(
       pinned: { type: Boolean, default: false },
       important: { type: Boolean, default: false },
       attachments: [attachment],
+      // Email confirmed subscribers once, when this goes live.
+      sendAlert: { type: Boolean, default: false },
+      alertSentAt: Date,
       seo,
       ...publishFields,
     },
@@ -202,8 +205,26 @@ export const Tender = def(
       outcomeNote: String,
       documents: [attachment],
       corrigenda: [{ title: String, date: Date, url: String, _id: false }],
+      sendAlert: { type: Boolean, default: false },
+      alertSentAt: Date,
       seo,
       ...publishFields,
+    },
+    { timestamps: true },
+  ),
+);
+
+export const Subscriber = def(
+  'Subscriber',
+  new Schema(
+    {
+      email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 200 },
+      topics: { type: [String], enum: ['notices', 'tenders'], default: [] },
+      confirmed: { type: Boolean, default: false, index: true },
+      confirmedAt: Date,
+      confirmSentAt: Date,
+      // Random secret used in confirm and unsubscribe links. Never returned by the API.
+      token: { type: String, select: false },
     },
     { timestamps: true },
   ),

@@ -4,11 +4,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
 import {
-  Page, Service, ProjectCategory, Project, Industry, Blog, Testimonial, Client, Faq, Job, Menu, Notice, Tender,
+  Page, Service, ProjectCategory, Project, Industry, Blog, Testimonial, Client, Faq, Job, Menu, Notice, Tender, Subscriber,
   Enquiry, CareerApplication, WebsiteSettings, User, ContentRevision, ActivityLog, Media, liveFilter,
 } from '../models/index.js';
 import { authenticate, csrfCheck, requirePerm } from '../middleware/auth.js';
-import { can, canHtml, ROLES } from '../lib/rbac.js';
+import { can, canHtml, canPublish, ROLES } from '../lib/rbac.js';
+import { mailEnabled } from '../lib/mail.js';
+import { sendConfirmation } from '../lib/alerts.js';
 import { PAGE_TEMPLATES } from '../seed/pageTemplates.js';
 import { assertSafe, cleanBlocks, htmlMap, httpError } from '../lib/sanitize.js';
 import { hashPassword, passwordProblem } from '../lib/password.js';
@@ -57,9 +59,10 @@ const REG = {
   pages: { M: Page, perm: 'content', search: ['title', 'slug'], versioned: true, dup: true, deny: ['blocks', 'draft'] },
   services: { M: Service, perm: 'content', search: ['title', 'slug'], versioned: true, dup: true, sort: { order: 1 } },
   industries: { M: Industry, perm: 'content', search: ['name', 'slug'], versioned: true, sort: { order: 1 } },
-  blogs: { M: Blog, perm: 'content', search: ['title', 'slug'], versioned: true, dup: true, sort: { publishedAt: -1 } },
-  notices: { M: Notice, perm: 'content', search: ['title', 'slug', 'category'], versioned: true, dup: true, sort: { pinned: -1, noticeDate: -1 } },
-  tenders: { M: Tender, perm: 'content', search: ['title', 'slug', 'tenderNo', 'category'], versioned: true, dup: true, sort: { publishedAt: -1 } },
+  blogs: { M: Blog, approval: true, perm: 'content', search: ['title', 'slug'], versioned: true, dup: true, sort: { publishedAt: -1 } },
+  subscribers: { M: Subscriber, perm: 'enquiries', search: ['email'], sort: { createdAt: -1 }, deny: ['token', 'confirmSentAt', 'confirmedAt'] },
+  notices: { M: Notice, approval: true, perm: 'content', search: ['title', 'slug', 'category'], versioned: true, dup: true, sort: { pinned: -1, noticeDate: -1 } },
+  tenders: { M: Tender, approval: true, perm: 'content', search: ['title', 'slug', 'tenderNo', 'category'], versioned: true, dup: true, sort: { publishedAt: -1 } },
   testimonials: { M: Testimonial, perm: 'content', search: ['author', 'company', 'quote'], sort: { order: 1 } },
   clients: { M: Client, perm: 'content', search: ['name'], sort: { order: 1 } },
   faqs: { M: Faq, perm: 'content', search: ['question', 'group'], sort: { group: 1, order: 1 } },
@@ -110,6 +113,17 @@ function clean(body, d) {
   return out;
 }
 
+/**
+ * Approval step. Roles that cannot publish may still write content, but anything that would go live
+ * (published or scheduled) is saved as "in_review" until an admin approves it. Editing an item that is
+ * already live also takes it offline for review.
+ */
+function approvalGate(d, req, data, existing) {
+  if (!d.approval || canPublish(req.user.role)) return;
+  const next = data.publishState ?? existing?.publishState;
+  if (next === 'published' || next === 'scheduled') data.publishState = 'in_review';
+}
+
 function prepSlug(d, data, existing) {
   if (!d.M.schema.path('slug')) return;
   if (existing?.slug === 'home' && 'slug' in data && data.slug !== 'home') throw httpError(400, 'The home page slug cannot be changed.');
@@ -142,6 +156,9 @@ router.get('/dashboard', wrap(async (req, res) => {
     jobs.push(Page.countDocuments({ publishState: 'published' }).then((n) => (out.publishedPages = n)));
     jobs.push(Page.countDocuments({ $or: [{ publishState: 'draft' }, { draft: { $ne: null } }] }).then((n) => (out.draftPages = n)));
     jobs.push(Service.countDocuments({ active: true }).then((n) => (out.activeServices = n)));
+  }
+  if (can(role, 'content') && canPublish(role)) {
+    jobs.push(Promise.all([Notice, Tender, Blog].map((M) => M.countDocuments({ publishState: 'in_review' }))).then((a) => (out.awaitingApproval = a.reduce((x, y) => x + y, 0))));
   }
   if (can(role, 'content')) {
     jobs.push(Tender.countDocuments({ status: 'open', ...liveFilter(), $or: [{ closingDate: null }, { closingDate: { $gte: new Date() } }] }).then((n) => (out.openTenders = n)));
@@ -308,6 +325,42 @@ router.post('/sections', pagePerm, wrap(async (req, res) => {
   });
   await log(req, 'create', 'pages', page._id, `Saved reusable section "${name}"`);
   res.status(201).json({ _id: page._id, slug, title: name });
+}));
+
+/* ------------------------------------------------------------------ */
+/* Approval, subscribers and mail status                               */
+/* ------------------------------------------------------------------ */
+router.get('/mail-status', requirePerm('enquiries'), wrap(async (_req, res) => {
+  const [pendingConfirm, confirmed, pendingAlerts] = await Promise.all([
+    Subscriber.countDocuments({ confirmed: false }),
+    Subscriber.countDocuments({ confirmed: true }),
+    Promise.all([Notice, Tender].map((M) => M.countDocuments({ sendAlert: true, alertSentAt: null }))).then((a) => a[0] + a[1]),
+  ]);
+  res.json({ enabled: mailEnabled(), siteUrl: !!process.env.SITE_URL, pendingConfirm, confirmed, pendingAlerts });
+}));
+
+router.post('/subscribers/send-confirmations', requirePerm('enquiries'), wrap(async (req, res) => {
+  if (!mailEnabled() || !process.env.SITE_URL) throw httpError(400, 'Email is not configured. Set SMTP_HOST, SMTP_FROM and SITE_URL on the server.');
+  const subs = await Subscriber.find({ confirmed: false }).select('+token email').limit(200);
+  let sent = 0, failed = 0;
+  for (const s of subs) {
+    try { await sendConfirmation(s); sent += 1; } catch { failed += 1; }
+  }
+  await log(req, 'update', 'subscribers', null, `Sent ${sent} subscription confirmation email(s)`);
+  res.json({ sent, failed });
+}));
+
+router.post('/:resource/:id/approve', wrap(async (req, res) => {
+  const d = resolve(req, res); if (!d) return;
+  if (!d.approval || !validId(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  if (!canPublish(req.user.role)) throw httpError(403, 'Only administrators can approve content.');
+  const doc = await d.M.findById(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Not found' });
+  if (doc.publishState !== 'in_review') throw httpError(400, 'This item is not awaiting approval.');
+  doc.publishState = doc.publishAt && doc.publishAt > new Date() ? 'scheduled' : 'published';
+  await doc.save();
+  await log(req, 'publish', req.params.resource, doc._id, `Approved "${label(doc)}"`);
+  res.json(doc.toJSON());
 }));
 
 /* ------------------------------------------------------------------ */
@@ -481,6 +534,7 @@ router.post('/:resource', wrap(async (req, res) => {
   let data = clean(req.body, d);
   assertSafe(data);
   if (d.beforeSave) data = await d.beforeSave(data, { req, existing: null });
+  approvalGate(d, req, data, null);
   prepSlug(d, data, null);
   if (d.M === Page) {
     const title = String(data.title || 'Untitled').trim();
@@ -509,6 +563,7 @@ router.put('/:resource/:id', wrap(async (req, res) => {
   let data = clean(req.body, d);
   assertSafe(data);
   if (d.beforeSave) data = await d.beforeSave(data, { req, existing });
+  approvalGate(d, req, data, existing);
   prepSlug(d, data, existing);
   if (d.M === Page && existing.slug === 'home' && data.publishState && data.publishState !== 'published') {
     throw httpError(400, 'The home page must stay published.');
@@ -545,6 +600,7 @@ router.post('/:resource/:id/duplicate', wrap(async (req, res) => {
   if (d.M.schema.path('publishState')) src.publishState = 'draft';
   if (d.M === Page) src.draft = null;
   if (d.M.schema.path('active')) src.active = false;
+  if (d.M.schema.path('sendAlert')) { src.sendAlert = false; delete src.alertSentAt; }
   const doc = await d.M.create(src);
   await log(req, 'duplicate', req.params.resource, doc._id, `Duplicated as "${label(doc)}"`);
   res.status(201).json(doc.toJSON());

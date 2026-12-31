@@ -57,7 +57,7 @@ export function Badge({ children, tone = 'grey' }: { children: ReactNode; tone?:
   return <span className={`inline-block px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${c}`}>{children}</span>;
 }
 
-export const stateTone = (s?: string) => (s === 'published' || s === 'Completed' ? 'green' : s === 'scheduled' ? 'blue' : s === 'Ongoing' ? 'amber' : 'grey') as 'green' | 'blue' | 'amber' | 'grey';
+export const stateTone = (s?: string) => (s === 'published' || s === 'Completed' ? 'green' : s === 'scheduled' ? 'blue' : s === 'in_review' ? 'amber' : s === 'Ongoing' ? 'amber' : 'grey') as 'green' | 'blue' | 'amber' | 'grey';
 
 export function Pager({ page, total, limit, onPage }: { page: number; total: number; limit: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / limit));

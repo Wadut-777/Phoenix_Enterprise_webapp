@@ -7,9 +7,11 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   Page, Service, Project, ProjectCategory, Industry, Blog, Testimonial, Client, Faq, Job,
-  Enquiry, CareerApplication, WebsiteSettings, Menu, Notice, Tender, liveFilter,
+  Enquiry, CareerApplication, WebsiteSettings, Menu, Notice, Tender, Subscriber, liveFilter,
 } from '../models/index.js';
 import { SYSTEM_PAGES } from '../seed/systemPages.js';
+import { mailEnabled } from '../lib/mail.js';
+import { newToken, sendConfirmation } from '../lib/alerts.js';
 
 const router = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -229,6 +231,45 @@ router.post('/enquiries', formLimiter, wrap(async (req, res) => {
   if (website) return res.status(201).json({ ok: true });
   await Enquiry.create({ ...data, ip: req.ip, userAgent: String(req.get('user-agent') || '').slice(0, 300) });
   res.status(201).json({ ok: true });
+}));
+
+// ---- Email subscriptions (double opt-in) ----------------------------------
+const subscribeSchema = z.object({
+  email: clean(200).email(),
+  topics: z.array(z.enum(['notices', 'tenders'])).min(1).max(2),
+  website: z.string().optional().default(''), // honeypot
+});
+
+router.post('/subscribers', formLimiter, wrap(async (req, res) => {
+  const parsed = subscribeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email and choose at least one topic.' });
+  const { email, topics, website } = parsed.data;
+  if (website) return res.status(201).json({ ok: true, emailed: false });
+  const addr = email.toLowerCase();
+  let sub = await Subscriber.findOne({ email: addr }).select('+token');
+  let emailed = false;
+  // Never reveal whether an address is already subscribed: every case returns the same shape.
+  if (!sub) sub = await Subscriber.create({ email: addr, topics, token: newToken() });
+  else if (!sub.confirmed) { sub.topics = topics; await sub.save(); }
+  if (!sub.confirmed && mailEnabled() && (!sub.confirmSentAt || Date.now() - sub.confirmSentAt.getTime() > 10 * 60 * 1000)) {
+    try { await sendConfirmation(sub); emailed = true; } catch (e) { console.error(`Confirmation email failed: ${e.message}`); }
+  }
+  res.status(201).json({ ok: true, emailed });
+}));
+
+const htmlPage = (title, msg) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1b1d1f"><h1 style="font-size:1.5rem">${title}</h1><p>${msg}</p><p><a href="/" style="color:#c2410c">Back to the website</a></p></body></html>`;
+const tokenOf = (req) => (/^[a-f0-9]{48}$/.test(String(req.query.token || '')) ? String(req.query.token) : null);
+
+router.get('/subscribers/confirm', wrap(async (req, res) => {
+  const token = tokenOf(req);
+  const sub = token && (await Subscriber.findOneAndUpdate({ token }, { confirmed: true, confirmedAt: new Date() }));
+  res.status(sub ? 200 : 400).type('html').send(sub ? htmlPage('Subscription confirmed', 'Thank you. You will receive an email when new notices or tenders are published.') : htmlPage('Link not valid', 'This confirmation link is invalid or has expired.'));
+}));
+
+router.get('/subscribers/unsubscribe', wrap(async (req, res) => {
+  const token = tokenOf(req);
+  const sub = token && (await Subscriber.findOneAndDelete({ token }));
+  res.status(sub ? 200 : 400).type('html').send(sub ? htmlPage('Unsubscribed', 'You will not receive any more emails from us.') : htmlPage('Link not valid', 'This link is invalid, or you have already unsubscribed.'));
 }));
 
 const resumeDir = path.join(process.env.UPLOAD_DIR || './uploads', 'resumes');

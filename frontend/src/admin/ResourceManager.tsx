@@ -29,7 +29,7 @@ export function ResourceManager({ cfg }: { cfg: Cfg }) {
 
   const save = useMutation({
     mutationFn: (e: NonNullable<Editing>) => (e.id ? put(`/admin/${cfg.endpoint}/${e.id}`, e.value) : post(`/admin/${cfg.endpoint}`, e.value)),
-    onSuccess: () => { toast('Saved.'); setEditing(null); setError(''); refresh(); },
+    onSuccess: (r: any) => { toast(r?.publishState === 'in_review' ? 'Saved and sent for approval. An administrator must approve it before it goes live.' : 'Saved.'); setEditing(null); setError(''); refresh(); },
     onError: (e: any) => setError(e.message),
   });
   const remove = useMutation({

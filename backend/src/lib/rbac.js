@@ -15,3 +15,6 @@ export const can = (role, perm) => PERMS[role]?.includes(perm) ?? false;
 
 /** Custom HTML blocks can run arbitrary markup, so only these roles may write them. */
 export const canHtml = (role) => role === 'super_admin' || role === 'admin';
+
+/** Approval step: only these roles may make content live. Others save it as "awaiting approval". */
+export const canPublish = (role) => role === 'super_admin' || role === 'admin';

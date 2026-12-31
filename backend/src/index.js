@@ -13,6 +13,8 @@ import publicRoutes from './routes/public.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import seoRoutes from './routes/seo.js';
+import { runAlerts } from './lib/alerts.js';
+import { mailEnabled } from './lib/mail.js';
 
 const {
   PORT = 5000,
@@ -97,4 +99,9 @@ async function connect() {
 }
 
 app.listen(PORT, () => console.log(`API listening on :${PORT}`));
-connect();
+connect().then(() => {
+  if (mailEnabled()) {
+    // Sends one-time subscriber alerts for notices and tenders marked "email subscribers".
+    setInterval(() => runAlerts().catch((e) => console.error(`Alert run failed: ${e.message}`)), 5 * 60 * 1000).unref();
+  }
+});

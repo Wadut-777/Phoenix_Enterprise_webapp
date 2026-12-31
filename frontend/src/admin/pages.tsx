@@ -15,7 +15,7 @@ export function Dashboard() {
   const { data, isLoading, error } = useQuery({ queryKey: ['dashboard'], queryFn: () => adminApi<any>('/admin/dashboard') });
   const cards: [string, string, string][] = data ? ([
     ['publishedPages', 'Published pages', '/admin/pages'], ['draftPages', 'Draft pages', '/admin/pages'], ['projects', 'Projects', '/admin/projects'],
-    ['activeServices', 'Active services', '/admin/services'], ['openTenders', 'Open tenders', '/admin/tenders'], ['liveNotices', 'Live notices', '/admin/notices'], ['newEnquiries', 'New enquiries', '/admin/enquiries'], ['newApplications', 'Career applications (new)', '/admin/applications'],
+    ['activeServices', 'Active services', '/admin/services'], ['awaitingApproval', 'Awaiting approval', '/admin/notices'], ['openTenders', 'Open tenders', '/admin/tenders'], ['liveNotices', 'Live notices', '/admin/notices'], ['newEnquiries', 'New enquiries', '/admin/enquiries'], ['newApplications', 'Career applications (new)', '/admin/applications'],
   ] as [string, string, string][]).filter(([k]) => data[k] !== undefined) : [];
   return (
     <>

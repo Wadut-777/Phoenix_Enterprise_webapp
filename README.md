@@ -141,3 +141,11 @@ Run `backup.sh` nightly from cron, and copy `backups/` off the server.
 - **Quote request wizard:** four steps (service, size, location and timing, contact). Submits to Enquiries with source `quote-wizard`; size and timeline options are editable.
 - **Project map:** add latitude and longitude to a project (Admin → Projects). Visitors pick a project to see it on OpenStreetMap. Needs outbound access to openstreetmap.org from the visitor's browser.
 - **Tender calendar:** month grid of tender closing dates linking to each tender.
+
+## Tender and notice alerts, bidder questions, approval
+
+- **Closing soon / countdown:** open tenders closing within 7 days get a "Closing soon" tag; the tender page shows a live countdown.
+- **Bidder questions:** each open tender has an "Ask about this tender" form. Questions arrive in Admin → Enquiries with the tender reference in the message and source `tender:<slug>`.
+- **Email alerts:** visitors subscribe on the notices and tenders pages (or with the "Email alerts sign-up" block) and confirm by email (double opt-in). Tick "Email subscribers when this goes live" on a notice or tender; it is sent once, after the item is live (scheduled items are picked up within 5 minutes). Every email has an unsubscribe link. Manage people under Admin → Email subscribers.
+- **Email is off until configured.** Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` and `SITE_URL` in `.env`, then rebuild the backend (`nodemailer` is a new dependency). Until then, subscribers are stored unconfirmed and nothing is sent. After enabling email, use "Send pending confirmations" on the subscribers page.
+- **Approval step** (notices, tenders, news/insights): only `admin` and `super_admin` can make content live. When anyone else saves something as Published or Scheduled, it is stored as "Awaiting approval", and an administrator approves it from the list. Editing an item that is already live also sends it back for approval, which takes it offline until approved.
