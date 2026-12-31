@@ -8,14 +8,14 @@ import { Badge, Pager, PageTitle, fmtDate, useToast } from './ui';
 import { seoFields, type Field } from '../lib/blockDefs';
 
 /* ---------------- dashboard ---------------- */
-const links: Record<string, string> = { pages: '/admin/pages', services: '/admin/services', blogs: '/admin/blog', projects: '/admin/projects' };
+const links: Record<string, string> = { pages: '/admin/pages', services: '/admin/services', blogs: '/admin/blog', projects: '/admin/projects', notices: '/admin/notices', tenders: '/admin/tenders' };
 
 export function Dashboard() {
   const { user } = useAuth();
   const { data, isLoading, error } = useQuery({ queryKey: ['dashboard'], queryFn: () => adminApi<any>('/admin/dashboard') });
   const cards: [string, string, string][] = data ? ([
     ['publishedPages', 'Published pages', '/admin/pages'], ['draftPages', 'Draft pages', '/admin/pages'], ['projects', 'Projects', '/admin/projects'],
-    ['activeServices', 'Active services', '/admin/services'], ['newEnquiries', 'New enquiries', '/admin/enquiries'], ['newApplications', 'Career applications (new)', '/admin/applications'],
+    ['activeServices', 'Active services', '/admin/services'], ['openTenders', 'Open tenders', '/admin/tenders'], ['liveNotices', 'Live notices', '/admin/notices'], ['newEnquiries', 'New enquiries', '/admin/enquiries'], ['newApplications', 'Career applications (new)', '/admin/applications'],
   ] as [string, string, string][]).filter(([k]) => data[k] !== undefined) : [];
   return (
     <>
@@ -180,7 +180,7 @@ export function SeoPage() {
   const { data, isLoading, error } = useQuery({ queryKey: ['seo-audit'], queryFn: () => adminApi<{ items: any[] }>('/admin/seo-audit') });
   const [onlyIssues, setOnlyIssues] = useState(false);
   const rows = (data?.items ?? []).filter((r) => !onlyIssues || !r.metaTitle || !r.metaDescription);
-  const to: Record<string, string> = { pages: '/admin/pages', services: '/admin/services', industries: '/admin/industries', blogs: '/admin/blog', projects: '/admin/projects' };
+  const to: Record<string, string> = { pages: '/admin/pages', services: '/admin/services', industries: '/admin/industries', blogs: '/admin/blog', projects: '/admin/projects', notices: '/admin/notices', tenders: '/admin/tenders' };
   const len = (s: string, min: number, max: number) => (!s ? <Badge tone="red">Missing</Badge> : s.length < min || s.length > max ? <Badge tone="amber">{s.length} chars</Badge> : <Badge tone="green">{s.length} chars</Badge>);
   return (
     <>

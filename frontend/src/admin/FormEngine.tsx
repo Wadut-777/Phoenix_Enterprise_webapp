@@ -58,11 +58,11 @@ function useRefOptions(source?: string) {
 
 function MediaField({ f, v, set }: { f: Field; v: any; set: (v: any) => void }) {
   const pick = useMediaPicker();
-  const kind = f.type === 'video' ? 'video' : 'image';
+  const kind = f.type === 'video' ? 'video' : f.type === 'file' ? 'document' : 'image';
   return (
     <div className="flex items-start gap-3">
       <div className="grid h-20 w-28 shrink-0 place-items-center overflow-hidden bg-stone text-[10px] uppercase text-concrete">
-        {v ? (kind === 'image' ? <img src={thumb(v)} alt="" className="h-full w-full object-cover" /> : <video src={v} className="h-full w-full object-cover" muted />) : 'None'}
+        {v ? (kind === 'document' ? <span className="px-1 text-center normal-case">{String(v).split('/').pop()}</span> : kind === 'image' ? <img src={thumb(v)} alt="" className="h-full w-full object-cover" /> : <video src={v} className="h-full w-full object-cover" muted />) : 'None'}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap gap-2">
@@ -125,6 +125,7 @@ function FieldRow({ f, v, set, isNew }: { f: Field; v: any; set: (v: any) => voi
       );
     case 'image':
     case 'video':
+    case 'file':
       return wrap(<MediaField f={f} v={v} set={set} />, false);
     case 'paras':
       return wrap(<ArrayText id={id} value={v} parse={parseParas} sep={'\n\n'} rows={6} onChange={set} />);

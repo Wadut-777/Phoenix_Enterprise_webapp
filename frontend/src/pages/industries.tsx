@@ -5,13 +5,10 @@ import { Arrow, Breadcrumbs, Empty, ErrorState, Img, Loading, PageHero, RichText
 import { EnquiryForm } from '../components/EnquiryForm';
 import { NotFound } from './core';
 
-export function IndustriesPage() {
+export function IndustriesList() {
   const { data, isLoading, error, refetch } = useIndustries();
-  useSeo({ title: 'Industries We Serve', description: 'Sectors served by Phoenix Enterprise.' });
   return (
     <>
-      <PageHero eyebrow="Sectors" title="Industries we serve" intro="Our multidisciplinary capabilities support clients across a range of sectors." />
-      <Breadcrumbs trail={[{ label: 'Industries' }]} />
       <section className="section">
         <div className="container-site">
           {isLoading ? <Loading /> : error ? <ErrorState onRetry={refetch} /> : !data?.items.length ? <Empty>No industries published yet.</Empty> : (

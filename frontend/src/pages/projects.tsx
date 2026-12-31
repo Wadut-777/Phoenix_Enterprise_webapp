@@ -6,8 +6,7 @@ import { Breadcrumbs, Empty, ErrorState, Img, Loading, PageHero, RichText, Secti
 import { EnquiryForm } from '../components/EnquiryForm';
 import { NotFound } from './core';
 
-export function ProjectsPage() {
-  useSeo({ title: 'Projects', description: 'Browse completed and ongoing projects by Phoenix Enterprise.' });
+export function ProjectsList() {
   const [sp, setSp] = useSearchParams();
   const category = sp.get('category') || '';
   const status = sp.get('status') || '';
@@ -37,8 +36,6 @@ export function ProjectsPage() {
 
   return (
     <>
-      <PageHero eyebrow="Portfolio" title="Our projects" intro="Completed and ongoing work across construction, interiors, engineering and infrastructure." />
-      <Breadcrumbs trail={[{ label: 'Projects' }]} />
       <section className="section">
         <div className="container-site">
           <div className="mb-10 flex flex-col gap-6">

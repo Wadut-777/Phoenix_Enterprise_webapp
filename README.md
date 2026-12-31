@@ -117,3 +117,11 @@ Run `backup.sh` nightly from cron, and copy `backups/` off the server.
 `GET /api/site`, `/pages/:slug`, `/services[/:slug]`, `/projects?category=&q=&status=&featured=`, `/projects/:slug`,
 `/project-categories`, `/industries[/:slug]`, `/blogs?type=news|insight`, `/blogs/:slug`, `/testimonials`, `/clients`,
 `/faqs`, `/jobs[/:slug]`, `POST /enquiries`, `POST /careers/apply` (multipart), `GET /health`.
+
+## Notices, tenders and editable listing pages
+
+- **Notices** and **Tenders** are managed under Admin → Content. Attachments (PDF, DOCX, XLSX, 15 MB max) are uploaded in the Media library and attached from the notice or tender form. Open tenders show as closed automatically after their closing date; notices can hide themselves after an expiry date.
+- Public pages: `/notices`, `/notices/:slug`, `/tenders`, `/tenders/:slug`. Both are in `sitemap.xml`. Add them to the header or footer under Navigation menus.
+- Every listing page (services, projects, industries, careers, contact, FAQs, news, insights, notices, tenders) is now a CMS page made of a **Page header** block and a **Live list** block. Open any of them with `?edit=1` (or the Edit Website button). They are created automatically on first visit or by `npm run seed`.
+- The editor's "Add to this page" dialog offers **sections** (several blocks at once) as well as single blocks. New blocks: Page header, Live list, Notice strip.
+- Detail pages (a single service, project, notice and so on) are still edited through their admin forms.

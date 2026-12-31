@@ -64,7 +64,7 @@ export function DynamicPage({ slug: fixed }: { slug?: string }) {
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState onRetry={refetch} />;
   if (!data) return null;
-  const hasHero = data.blocks[0]?.type === 'hero';
+  const hasHero = ['hero', 'pageHeader'].includes(data.blocks[0]?.type);
   return (
     <>
       {!hasHero && <PageHero title={data.title} />}
@@ -74,27 +74,21 @@ export function DynamicPage({ slug: fixed }: { slug?: string }) {
   );
 }
 
-export function Faqs() {
-  useSeo({ title: 'FAQs', description: 'Frequently asked questions about Phoenix Enterprise.' });
+export function FaqsBody() {
   return (
     <>
-      <PageHero eyebrow="Help" title="Frequently asked questions" />
-      <Breadcrumbs trail={[{ label: 'FAQs' }]} />
       <section className="section"><div className="container-site max-w-4xl"><FaqList /></div></section>
     </>
   );
 }
 
-export function Contact() {
+export function ContactBody() {
   const { data } = useSite();
   const c = data?.settings.contact;
-  useSeo({ title: 'Contact Us', description: 'Get in touch with Phoenix Enterprise to discuss your project.' });
   const wa = c?.whatsapp?.replace(/[^\d]/g, '');
   const hasDetails = c?.address || c?.phones?.length || c?.emails?.length || wa || c?.hours;
   return (
     <>
-      <PageHero eyebrow="Contact" title="Let's discuss your project" intro="Tell us what you are planning and our team will respond with the next steps." />
-      <Breadcrumbs trail={[{ label: 'Contact' }]} />
       <section className="section">
         <div className="container-site grid gap-16 lg:grid-cols-12">
           <div className="lg:col-span-7">

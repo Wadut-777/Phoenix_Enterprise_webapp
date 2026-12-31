@@ -3,7 +3,7 @@ export type Field = {
   key: string;
   label: string;
   type: 'text' | 'textarea' | 'number' | 'bool' | 'select' | 'date' | 'datetime' | 'color' | 'image' | 'video'
-    | 'paras' | 'lines' | 'tags' | 'list' | 'group' | 'ref' | 'multiref' | 'password';
+    | 'file' | 'paras' | 'lines' | 'tags' | 'list' | 'group' | 'ref' | 'multiref' | 'password';
   help?: string;
   placeholder?: string;
   options?: { value: string; label: string }[];
@@ -132,7 +132,59 @@ export const blockDefs: Record<string, BlockDef> = {
   },
   contactForm: { label: 'Contact form', description: 'The enquiry form.', fields: [{ key: 'heading', label: 'Heading', type: 'text' }, { key: 'text', label: 'Text', type: 'textarea' }], defaults: () => ({ heading: 'Contact us', text: '' }) },
   html: { label: 'Custom HTML', description: 'Raw HTML (administrators only).', fields: [{ key: 'code', label: 'HTML', type: 'textarea', help: 'Only administrators can add or change this block.' }], defaults: () => ({ code: '' }) },
+  pageHeader: {
+    label: 'Page header', description: 'Title banner with a small label and intro line.',
+    fields: [
+      { key: 'eyebrow', label: 'Small label', type: 'text' }, { key: 'title', label: 'Title', type: 'text' },
+      { key: 'intro', label: 'Intro', type: 'textarea' }, { key: 'image', label: 'Background image (optional)', type: 'image' },
+    ],
+    defaults: () => ({ eyebrow: '', title: 'Page title', intro: '', image: '' }),
+  },
+  listing: {
+    label: 'Live list', description: 'Services, projects, industries, jobs, news, notices, tenders, FAQs or contact details.',
+    fields: [
+      { key: 'source', label: 'What to show', type: 'select', options: [
+        { value: 'services', label: 'Services' }, { value: 'projects', label: 'Projects (with filters)' }, { value: 'industries', label: 'Industries' },
+        { value: 'jobs', label: 'Job openings' }, { value: 'news', label: 'News & updates' }, { value: 'insights', label: 'Insights (blog)' },
+        { value: 'notices', label: 'Notices' }, { value: 'tenders', label: 'Tenders' }, { value: 'faqs', label: 'FAQs' }, { value: 'contact', label: 'Contact form & details' },
+      ] },
+      { key: 'limit', label: 'Max items (notices and tenders)', type: 'number' },
+      ...head,
+    ],
+    defaults: () => ({ source: 'notices', limit: 10, eyebrow: '', heading: '', intro: '' }),
+  },
+  noticeTicker: {
+    label: 'Notice strip', description: 'A slim bar of the latest or pinned notices.',
+    fields: [
+      { key: 'heading', label: 'Label', type: 'text' }, { key: 'limit', label: 'How many', type: 'number' },
+      { key: 'pinnedOnly', label: 'Only pinned notices', type: 'bool' },
+    ],
+    defaults: () => ({ heading: 'Notices', limit: 4, pinnedOnly: false }),
+  },
 };
+
+/** Ready-made multi-block sections, so a whole section can be added to any page in one click. Placeholder copy only. */
+export const sectionTemplates: { label: string; description: string; blocks: { type: string; props: Record<string, any> }[] }[] = [
+  { label: 'Notices & open tenders', description: 'Latest notices followed by tenders that are open now.', blocks: [
+    { type: 'listing', props: { source: 'notices', limit: 5, eyebrow: 'Announcements', heading: 'Latest notices', intro: '' } },
+    { type: 'listing', props: { source: 'tenders', limit: 5, eyebrow: 'Procurement', heading: 'Tenders', intro: '' } },
+  ] },
+  { label: 'Text with image', description: 'Heading and paragraph beside a photo.', blocks: [
+    { type: 'textImage', props: { eyebrow: 'Section label', heading: 'Section heading', body: ['Write the section text here.'], image: '', imageSide: 'right' } },
+  ] },
+  { label: 'Three key points', description: 'A heading with three numbered points.', blocks: [
+    { type: 'featureList', props: { eyebrow: '', heading: 'Key points', intro: '', items: [
+      { title: 'Point one', text: 'Describe it.' }, { title: 'Point two', text: 'Describe it.' }, { title: 'Point three', text: 'Describe it.' },
+    ] } },
+  ] },
+  { label: 'Questions & answers', description: 'FAQ section followed by a call to action.', blocks: [
+    { type: 'faq', props: { eyebrow: 'Help', heading: 'Frequently asked questions', intro: '', group: '' } },
+    { type: 'cta', props: { heading: 'Still have a question?', text: 'Get in touch and our team will help.', showForm: false } },
+  ] },
+  { label: 'Enquiry section', description: 'Heading with the enquiry form.', blocks: [
+    { type: 'contactForm', props: { heading: 'Get in touch', text: 'Tell us about your requirement.' } },
+  ] },
+];
 
 export const styleFields: Field[] = [
   { key: 'background', label: 'Background colour', type: 'color' },

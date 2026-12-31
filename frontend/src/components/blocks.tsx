@@ -484,6 +484,62 @@ function ContactFormBlock({ p, style }: { p: P; style?: P }) {
 }
 
 /* ---------------- registry ---------------- */
+import { ServicesList } from '../pages/services';
+import { ProjectsList } from '../pages/projects';
+import { IndustriesList } from '../pages/industries';
+import { JobsList } from '../pages/careers';
+import { BlogGrid } from '../pages/blog';
+import { ContactBody, FaqsBody } from '../pages/core';
+import { NoticesList, NoticeStrip, TendersList } from '../pages/notices';
+
+/* ---------------- page header (inline-editable title area) ---------------- */
+function PageHeader({ p, style }: { p: P; style?: P }) {
+  return (
+    <header className="relative isolate overflow-hidden bg-ink text-paper" style={{ backgroundColor: style?.background || undefined, textAlign: style?.align || undefined }}>
+      {p.image && <Img src={p.image} className="!absolute inset-0 opacity-40" />}
+      <div className="container-site relative py-20 sm:py-28">
+        <Txt p={p} k="eyebrow" as="p" className="eyebrow" />
+        <Txt p={p} k="title" as="h1" className="block max-w-4xl font-display text-4xl font-extrabold leading-[1.05] sm:text-6xl" />
+        <Txt p={p} k="intro" as="p" multiline className="mt-6 block max-w-2xl text-lg text-paper/75" />
+      </div>
+    </header>
+  );
+}
+
+/* ---------------- live listing (services, projects, tenders …) ---------------- */
+function Listing({ p, style }: { p: P; style?: P }) {
+  const limit = p.limit ? +p.limit : undefined;
+  const body = (() => {
+    switch (p.source) {
+      case 'services': return <ServicesList />;
+      case 'projects': return <ProjectsList />;
+      case 'industries': return <IndustriesList />;
+      case 'jobs': return <JobsList />;
+      case 'news': return <BlogGrid type="news" />;
+      case 'insights': return <BlogGrid type="insight" />;
+      case 'faqs': return <FaqsBody />;
+      case 'contact': return <ContactBody />;
+      case 'notices': return <NoticesList limit={limit} />;
+      case 'tenders': return <TendersList limit={limit} />;
+      default: return <Placeholder>Choose what this list shows in the Content panel.</Placeholder>;
+    }
+  })();
+  const manage: Record<string, string> = { services: 'services', projects: 'projects', industries: 'industries', jobs: 'jobs', news: 'blog', insights: 'blog', faqs: 'faqs', notices: 'notices', tenders: 'tenders' };
+  return (
+    <div style={{ backgroundColor: style?.background || undefined, paddingTop: style?.paddingTop ?? undefined, paddingBottom: style?.paddingBottom ?? undefined }}>
+      {(p.heading || p.intro) && (
+        <div className="container-site pt-16"><Head p={p} /></div>
+      )}
+      {body}
+      {manage[p.source] && <EditNote label={`Manage ${p.source}`} to={`/admin/${manage[p.source]}`} />}
+    </div>
+  );
+}
+
+function NoticeTickerBlock({ p }: { p: P }) {
+  return <NoticeStrip heading={p.heading} limit={p.limit ? +p.limit : 5} pinnedOnly={!!p.pinnedOnly} />;
+}
+
 const registry: Record<string, (a: { p: P; style?: P }) => JSX.Element | null> = {
   hero: Hero,
   intro: Intro,
@@ -505,6 +561,9 @@ const registry: Record<string, (a: { p: P; style?: P }) => JSX.Element | null> =
   cta: Cta,
   contactForm: ContactFormBlock,
   html: Html,
+  pageHeader: PageHeader,
+  listing: Listing,
+  noticeTicker: NoticeTickerBlock,
 };
 
 export function BlockRenderer({ blocks }: { blocks: Block[] }) {

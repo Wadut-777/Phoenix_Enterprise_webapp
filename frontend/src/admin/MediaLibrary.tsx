@@ -4,7 +4,7 @@ import { adminApi, del, patch } from '../lib/adminApi';
 import { Modal, Pager, useToast, PageTitle } from './ui';
 
 export type MediaItem = {
-  _id: string; originalName: string; kind: 'image' | 'video'; url: string; width?: number; height?: number;
+  _id: string; originalName: string; kind: 'image' | 'video' | 'document'; url: string; width?: number; height?: number;
   size?: number; alt: string; category: string; tags: string[]; createdAt: string;
 };
 
@@ -12,7 +12,7 @@ export type MediaItem = {
 export const thumb = (url: string) => (url || '').replace(/-1600\.webp$/, '-480.webp');
 const fmtSize = (n?: number) => (n ? (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`) : '');
 
-type PickOpts = { kind?: 'image' | 'video'; onPick: (m: MediaItem) => void };
+type PickOpts = { kind?: 'image' | 'video' | 'document'; onPick: (m: MediaItem) => void };
 const PickerCtx = createContext<(o: PickOpts) => void>(() => {});
 export const useMediaPicker = () => useContext(PickerCtx);
 
@@ -22,7 +22,7 @@ export function MediaPickerProvider({ children }: { children: ReactNode }) {
     <PickerCtx.Provider value={setOpts}>
       {children}
       {opts && (
-        <Modal title={opts.kind === 'video' ? 'Choose a video' : 'Choose an image'} onClose={() => setOpts(null)}>
+        <Modal title={opts.kind === 'video' ? 'Choose a video' : opts.kind === 'document' ? 'Choose a document' : 'Choose an image'} onClose={() => setOpts(null)}>
           <MediaLibrary kind={opts.kind} onPick={(m) => { opts.onPick(m); setOpts(null); }} />
         </Modal>
       )}
@@ -30,7 +30,7 @@ export function MediaPickerProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function MediaLibrary({ kind, onPick }: { kind?: 'image' | 'video'; onPick?: (m: MediaItem) => void }) {
+export function MediaLibrary({ kind, onPick }: { kind?: 'image' | 'video' | 'document'; onPick?: (m: MediaItem) => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [q, setQ] = useState('');
@@ -89,11 +89,11 @@ export function MediaLibrary({ kind, onPick }: { kind?: 'image' | 'video'; onPic
         <div className="ml-auto flex items-center gap-2">
           <input className="field w-36" list="media-cats" value={uploadCat} onChange={(e) => setUploadCat(e.target.value)} aria-label="Upload into category" />
           <datalist id="media-cats">{list.data?.categories.map((c) => <option key={c} value={c} />)}</datalist>
-          <input ref={file} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" onChange={(e) => e.target.files && upload(e.target.files)} />
+          <input ref={file} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,.pdf,.docx,.xlsx,.doc,.xls" onChange={(e) => e.target.files && upload(e.target.files)} />
           <button className="btn-primary !py-2.5" disabled={busy} onClick={() => file.current?.click()}>{busy ? 'Uploading…' : 'Upload files'}</button>
         </div>
       </div>
-      <p className="mb-4 text-xs text-concrete">Drop files anywhere here. JPG, PNG, WebP, AVIF, GIF (25 MB), MP4, WebM (60 MB). Images are resized and converted to WebP automatically.</p>
+      <p className="mb-4 text-xs text-concrete">Drop files anywhere here. JPG, PNG, WebP, AVIF, GIF (25 MB), MP4, WebM (60 MB), PDF, DOCX, XLSX (15 MB, for notices and tenders). Images are resized and converted to WebP automatically.</p>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <div>
@@ -110,7 +110,7 @@ export function MediaLibrary({ kind, onPick }: { kind?: 'image' | 'video'; onPic
                     className={`group block w-full text-left ${sel?._id === m._id ? 'outline outline-2 outline-ember' : ''}`}
                   >
                     <div className="aspect-square overflow-hidden bg-stone">
-                      {m.kind === 'image' ? <img src={thumb(m.url)} alt={m.alt} loading="lazy" className="h-full w-full object-cover" /> : <video src={m.url} muted className="h-full w-full object-cover" />}
+                      {m.kind === 'image' ? <img src={thumb(m.url)} alt={m.alt} loading="lazy" className="h-full w-full object-cover" /> : m.kind === 'document' ? <div className="grid h-full w-full place-items-center text-xs font-bold uppercase text-concrete">{m.url.split('.').pop()}</div> : <video src={m.url} muted className="h-full w-full object-cover" />}
                     </div>
                     <p className="mt-1 truncate text-xs">{m.originalName}</p>
                   </button>
@@ -125,7 +125,7 @@ export function MediaLibrary({ kind, onPick }: { kind?: 'image' | 'video'; onPic
           {!sel ? <p className="text-concrete">Select a file to see its details.</p> : (
             <div className="space-y-3">
               <div className="aspect-video overflow-hidden bg-stone">
-                {sel.kind === 'image' ? <img src={thumb(sel.url)} alt={sel.alt} className="h-full w-full object-contain" /> : <video src={sel.url} controls className="h-full w-full" />}
+                {sel.kind === 'image' ? <img src={thumb(sel.url)} alt={sel.alt} className="h-full w-full object-contain" /> : sel.kind === 'document' ? <a href={sel.url} target="_blank" rel="noopener noreferrer" className="grid h-full w-full place-items-center text-sm font-semibold text-ember">Open document</a> : <video src={sel.url} controls className="h-full w-full" />}
               </div>
               <p className="break-all text-xs text-concrete">{sel.width ? `${sel.width}×${sel.height} · ` : ''}{fmtSize(sel.size)}</p>
               <MediaEdit key={sel._id} m={sel} onSave={(v) => save.mutate({ _id: sel._id, ...v })} saving={save.isPending} />

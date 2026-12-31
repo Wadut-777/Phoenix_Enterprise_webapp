@@ -3,7 +3,7 @@ export const httpError = (status, message) => Object.assign(new Error(message), 
 export const BLOCK_TYPES = [
   'hero', 'intro', 'richText', 'textImage', 'twoColumn', 'fullImage', 'serviceGrid', 'projectGallery',
   'featureList', 'industries', 'process', 'stats', 'clients', 'testimonials', 'people', 'faq', 'video',
-  'cta', 'contactForm', 'html',
+  'cta', 'contactForm', 'html', 'pageHeader', 'listing', 'noticeTicker',
 ];
 
 const BAD_URL = /^\s*(javascript|vbscript|data):/i;

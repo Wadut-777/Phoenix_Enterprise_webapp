@@ -6,6 +6,15 @@ import { httpError } from './sanitize.js';
 const LADDER = [480, 960, 1600];
 const MAX_IMAGE = 25 * 1024 * 1024;
 const MAX_VIDEO = 60 * 1024 * 1024;
+const MAX_DOC = 15 * 1024 * 1024;
+
+const DOC_TYPES = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  doc: 'application/msword',
+  xls: 'application/vnd.ms-excel',
+};
 
 let sharpPromise;
 const getSharp = () => (sharpPromise ??= import('sharp').then((m) => m.default).catch(() => null));
@@ -26,6 +35,20 @@ export function sniff(b) {
   return null;
 }
 
+/**
+ * Documents (notices, tenders): identified by magic bytes AND a matching extension.
+ * PDF is %PDF-; docx/xlsx are zip containers (PK); doc/xls are OLE2 containers.
+ */
+export function sniffDocument(b, originalName) {
+  const ext = path.extname(String(originalName)).slice(1).toLowerCase();
+  if (!DOC_TYPES[ext] || b.length < 8) return null;
+  const pdf = b.toString('ascii', 0, 5) === '%PDF-';
+  const zip = b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+  const ole = b.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
+  const ok = (ext === 'pdf' && pdf) || ((ext === 'docx' || ext === 'xlsx') && zip) || ((ext === 'doc' || ext === 'xls') && ole);
+  return ok ? { mime: DOC_TYPES[ext], ext, kind: 'document' } : null;
+}
+
 const baseName = (name) =>
   path.parse(String(name)).name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'file';
 
@@ -39,8 +62,9 @@ export async function processUpload(tmpPath, originalName, mediaDir) {
   const head = Buffer.alloc(16);
   await fh.read(head, 0, 16, 0);
   await fh.close();
-  const type = sniff(head);
-  if (!type) throw httpError(400, 'Unsupported file. Upload JPG, PNG, WebP, AVIF, GIF, MP4 or WebM.');
+  const type = sniff(head) || sniffDocument(head, originalName);
+  if (!type) throw httpError(400, 'Unsupported file. Upload JPG, PNG, WebP, AVIF, GIF, MP4, WebM, PDF, DOCX or XLSX.');
+  if (type.kind === 'document' && (await fs.stat(tmpPath)).size > MAX_DOC) throw httpError(400, 'Documents must be 15 MB or smaller.');
   const { size } = await fs.stat(tmpPath);
   if (type.kind === 'image' && size > MAX_IMAGE) throw httpError(400, 'Images must be 25 MB or smaller.');
   if (type.kind === 'video' && size > MAX_VIDEO) throw httpError(400, 'Videos must be 60 MB or smaller.');

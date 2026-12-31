@@ -7,7 +7,7 @@ import { BlockRenderer } from '../components/blocks';
 import { EditCtx, setPath, type EditApi } from '../components/edit';
 import { ErrorState, Loading } from '../components/ui';
 import type { Block } from '../lib/api';
-import { blockDefs, seoFields, styleFields, type Field } from '../lib/blockDefs';
+import { blockDefs, sectionTemplates, seoFields, styleFields, type Field } from '../lib/blockDefs';
 import { FormEngine } from '../admin/FormEngine';
 import { MediaPickerProvider } from '../admin/MediaLibrary';
 import { Modal, ToastProvider, useToast } from '../admin/ui';
@@ -145,6 +145,18 @@ function Editor({ slug }: { slug: string }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [save, undo, redo]);
+
+  const insertSection = (t: (typeof sectionTemplates)[number], index: number) => {
+    const made: Block[] = t.blocks
+      .filter((b) => b.type !== 'html' || htmlOk)
+      .map((b) => ({ id: newId(), type: b.type, props: JSON.parse(JSON.stringify(b.props)), style: {} }));
+    const a = [...blocksRef.current];
+    a.splice(index, 0, ...made);
+    commit(a);
+    setSelected(made[0]?.id ?? null);
+    setPanel(true);
+    setAdding(null);
+  };
 
   const insert = (type: string, index: number) => {
     const def = blockDefs[type];
@@ -296,7 +308,17 @@ function Editor({ slug }: { slug: string }) {
       </div>
 
       {adding !== null && (
-        <Modal title="Add a block" onClose={() => setAdding(null)} size="max-w-3xl">
+        <Modal title="Add to this page" onClose={() => setAdding(null)} size="max-w-3xl">
+          <p className="label">Sections (several blocks at once)</p>
+          <div className="mb-8 grid gap-3 sm:grid-cols-2">
+            {sectionTemplates.map((t) => (
+              <button key={t.label} onClick={() => insertSection(t, adding)} className="border border-stone p-4 text-left transition-colors hover:border-ember hover:bg-paper">
+                <p className="font-display font-bold">{t.label}</p>
+                <p className="mt-1 text-sm text-concrete">{t.description}</p>
+              </button>
+            ))}
+          </div>
+          <p className="label">Single blocks</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {Object.entries(blockDefs).filter(([t]) => t !== 'html' || htmlOk).map(([type, d]) => (
               <button key={type} onClick={() => insert(type, adding)} className="border border-stone p-4 text-left transition-colors hover:border-ember hover:bg-paper">

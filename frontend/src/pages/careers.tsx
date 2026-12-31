@@ -4,13 +4,10 @@ import { api, ApiError, useJob, useJobs } from '../lib/api';
 import { Arrow, Breadcrumbs, Empty, ErrorState, Loading, PageHero, RichText, SectionHead, useSeo } from '../components/ui';
 import { NotFound } from './core';
 
-export function CareersPage() {
+export function JobsList() {
   const { data, isLoading, error, refetch } = useJobs();
-  useSeo({ title: 'Careers', description: 'Current openings at Phoenix Enterprise.' });
   return (
     <>
-      <PageHero eyebrow="Careers" title="Build your career with us" intro="Join a multidisciplinary team delivering construction, interiors and engineering projects." />
-      <Breadcrumbs trail={[{ label: 'Careers' }]} />
       <section className="section">
         <div className="container-site max-w-4xl">
           <SectionHead heading="Current openings" />

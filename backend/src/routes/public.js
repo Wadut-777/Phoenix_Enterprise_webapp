@@ -7,8 +7,9 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   Page, Service, Project, ProjectCategory, Industry, Blog, Testimonial, Client, Faq, Job,
-  Enquiry, CareerApplication, WebsiteSettings, Menu, liveFilter,
+  Enquiry, CareerApplication, WebsiteSettings, Menu, Notice, Tender, liveFilter,
 } from '../models/index.js';
+import { SYSTEM_PAGES } from '../seed/systemPages.js';
 
 const router = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -29,7 +30,14 @@ router.get('/site', wrap(async (_req, res) => {
 }));
 
 router.get('/pages/:slug', wrap(async (req, res) => {
-  const page = await Page.findOne({ slug: slugParam(req.params.slug), ...liveFilter() }).select('-draft').lean();
+  const slug = slugParam(req.params.slug);
+  let page = await Page.findOne({ slug, ...liveFilter() }).select('-draft').lean();
+  if (!page && Object.hasOwn(SYSTEM_PAGES, slug) && !(await Page.exists({ slug }))) {
+    // Built-in listing pages are created on first use so they can be edited like any other page.
+    const d = SYSTEM_PAGES[slug];
+    await Page.updateOne({ slug }, { $setOnInsert: { slug, title: d.title, blocks: d.blocks, publishState: 'published' } }, { upsert: true });
+    page = await Page.findOne({ slug, ...liveFilter() }).select('-draft').lean();
+  }
   if (!page) return notFound(res);
   res.json(page);
 }));
@@ -114,6 +122,55 @@ router.get('/blogs/:slug', wrap(async (req, res) => {
   const post = await Blog.findOne({ slug: slugParam(req.params.slug), ...liveFilter() }).lean();
   if (!post) return notFound(res);
   res.json(post);
+}));
+
+// ---- Notices & tenders ---------------------------------------------------
+const noticeLive = () => ({
+  $and: [liveFilter(), { $or: [{ expiryDate: null }, { expiryDate: { $exists: false } }, { expiryDate: { $gte: new Date() } }] }],
+});
+// An open tender whose closing date has passed is presented as closed.
+const tenderView = (t) => ({
+  ...t,
+  effectiveStatus: t.status === 'open' && t.closingDate && new Date(t.closingDate) < new Date() ? 'closed' : t.status,
+});
+
+router.get('/notices', wrap(async (req, res) => {
+  const filter = noticeLive();
+  if (typeof req.query.category === 'string' && req.query.category) filter.category = req.query.category.slice(0, 60);
+  if (req.query.pinned === '1') filter.pinned = true;
+  const limit = Math.min(100, Math.max(1, +req.query.limit || 50));
+  const items = await Notice.find(filter).select('-content').sort({ pinned: -1, noticeDate: -1 }).limit(limit).lean();
+  const categories = await Notice.distinct('category', noticeLive());
+  res.json({ items, categories });
+}));
+
+router.get('/notices/:slug', wrap(async (req, res) => {
+  const n = await Notice.findOne({ slug: slugParam(req.params.slug), ...noticeLive() }).lean();
+  if (!n) return notFound(res);
+  res.json(n);
+}));
+
+router.get('/tenders', wrap(async (req, res) => {
+  const filter = liveFilter();
+  const limit = Math.min(100, Math.max(1, +req.query.limit || 50));
+  let items = (await Tender.find(filter).select('-content').sort({ publishedAt: -1 }).limit(200).lean()).map(tenderView);
+  const want = req.query.status;
+  if (want === 'open') items = items.filter((t) => t.effectiveStatus === 'open');
+  else if (want === 'closed') items = items.filter((t) => t.effectiveStatus !== 'open');
+  // Open tenders first, nearest closing date first; the rest newest first.
+  items.sort((a, b) => {
+    const ao = a.effectiveStatus === 'open', bo = b.effectiveStatus === 'open';
+    if (ao !== bo) return ao ? -1 : 1;
+    if (ao) return (new Date(a.closingDate || 8.64e15)) - (new Date(b.closingDate || 8.64e15));
+    return new Date(b.publishedAt) - new Date(a.publishedAt);
+  });
+  res.json({ items: items.slice(0, limit) });
+}));
+
+router.get('/tenders/:slug', wrap(async (req, res) => {
+  const t = await Tender.findOne({ slug: slugParam(req.params.slug), ...liveFilter() }).lean();
+  if (!t) return notFound(res);
+  res.json(tenderView(t));
 }));
 
 // ---- Misc content --------------------------------------------------------

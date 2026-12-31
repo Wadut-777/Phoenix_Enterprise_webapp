@@ -152,6 +152,60 @@ export const Blog = def(
   ),
 );
 
+const attachment = new Schema({ label: String, url: String }, { _id: false });
+
+export const Notice = def(
+  'Notice',
+  new Schema(
+    {
+      slug: { type: String, required: true, unique: true, lowercase: true },
+      title: { type: String, required: true },
+      category: { type: String, default: 'General', index: true },
+      summary: String,
+      content: [String],
+      noticeDate: { type: Date, default: Date.now, index: true },
+      // Optional: hides the notice from the public site after this date.
+      expiryDate: Date,
+      pinned: { type: Boolean, default: false },
+      important: { type: Boolean, default: false },
+      attachments: [attachment],
+      seo,
+      ...publishFields,
+    },
+    { timestamps: true },
+  ),
+);
+
+export const Tender = def(
+  'Tender',
+  new Schema(
+    {
+      slug: { type: String, required: true, unique: true, lowercase: true },
+      title: { type: String, required: true },
+      tenderNo: { type: String, trim: true },
+      category: { type: String, default: 'General', index: true },
+      summary: String,
+      content: [String],
+      publishedAt: { type: Date, default: Date.now, index: true },
+      preBidDate: Date,
+      closingDate: Date,
+      // Manual state; an open tender past its closing date is shown as closed automatically.
+      status: { type: String, enum: ['open', 'closed', 'awarded', 'cancelled'], default: 'open', index: true },
+      estimatedValue: String,
+      emd: String,
+      location: String,
+      contactPerson: String,
+      contactEmail: String,
+      outcomeNote: String,
+      documents: [attachment],
+      corrigenda: [{ title: String, date: Date, url: String, _id: false }],
+      seo,
+      ...publishFields,
+    },
+    { timestamps: true },
+  ),
+);
+
 export const Testimonial = def(
   'Testimonial',
   new Schema(
@@ -356,7 +410,7 @@ export const Media = def(
   new Schema(
     {
       originalName: String,
-      kind: { type: String, enum: ['image', 'video'], index: true },
+      kind: { type: String, enum: ['image', 'video', 'document'], index: true },
       mimeType: String,
       size: Number,
       width: Number,

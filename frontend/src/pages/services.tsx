@@ -5,13 +5,10 @@ import { Breadcrumbs, Empty, ErrorState, Icon, Img, Loading, PageHero, RichText,
 import { EnquiryForm } from '../components/EnquiryForm';
 import { NotFound } from './core';
 
-export function ServicesPage() {
+export function ServicesList() {
   const { data, isLoading, error, refetch } = useServices();
-  useSeo({ title: 'Services', description: 'Construction, interiors, MEP, ELV, telecom, smart metering, AMC and technical staffing from Phoenix Enterprise.' });
   return (
     <>
-      <PageHero eyebrow="What we do" title="Our services" intro="Multidisciplinary construction, engineering and interior solutions delivered by one coordinated team." />
-      <Breadcrumbs trail={[{ label: 'Services' }]} />
       <section className="section">
         <div className="container-site">
           {isLoading ? <Loading /> : error ? <ErrorState onRetry={refetch} /> : !data?.items.length ? <Empty>No services published yet.</Empty> : (

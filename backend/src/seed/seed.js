@@ -4,6 +4,7 @@ import {
   Page, Service, Project, ProjectCategory, Industry, Faq, Job, WebsiteSettings, Menu,
 } from '../models/index.js';
 import * as d from './data.js';
+import { SYSTEM_PAGES } from './systemPages.js';
 
 // Seeds starter content. Existing documents are NOT overwritten unless --reset is passed,
 // so re-running it never destroys edits made in the CMS.
@@ -31,7 +32,7 @@ const cats = Object.fromEntries((await ProjectCategory.find().lean()).map((c) =>
 await upsertAll(Project, d.projects.map((p, order) => ({ ...p, order, category: cats[p.category] })));
 await upsertAll(Industry, d.industries);
 await upsertAll(Job, d.jobs);
-await upsertAll(Page, d.pages);
+await upsertAll(Page, [...d.pages, ...Object.entries(SYSTEM_PAGES).map(([slug, p]) => ({ slug, title: p.title, blocks: p.blocks }))]);
 await upsertAll(WebsiteSettings, [d.settings], 'key');
 await upsertAll(Menu, d.menus, 'key');
 if ((await Faq.countDocuments()) === 0) { await Faq.insertMany(d.faqs.map((f, order) => ({ ...f, order }))); console.log('Faq: seeded'); }

@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
 import {
-  Page, Service, ProjectCategory, Project, Industry, Blog, Testimonial, Client, Faq, Job, Menu,
+  Page, Service, ProjectCategory, Project, Industry, Blog, Testimonial, Client, Faq, Job, Menu, Notice, Tender,
   Enquiry, CareerApplication, WebsiteSettings, User, ContentRevision, ActivityLog, Media, liveFilter,
 } from '../models/index.js';
 import { authenticate, csrfCheck, requirePerm } from '../middleware/auth.js';
@@ -57,6 +57,8 @@ const REG = {
   services: { M: Service, perm: 'content', search: ['title', 'slug'], versioned: true, dup: true, sort: { order: 1 } },
   industries: { M: Industry, perm: 'content', search: ['name', 'slug'], versioned: true, sort: { order: 1 } },
   blogs: { M: Blog, perm: 'content', search: ['title', 'slug'], versioned: true, dup: true, sort: { publishedAt: -1 } },
+  notices: { M: Notice, perm: 'content', search: ['title', 'slug', 'category'], versioned: true, dup: true, sort: { pinned: -1, noticeDate: -1 } },
+  tenders: { M: Tender, perm: 'content', search: ['title', 'slug', 'tenderNo', 'category'], versioned: true, dup: true, sort: { publishedAt: -1 } },
   testimonials: { M: Testimonial, perm: 'content', search: ['author', 'company', 'quote'], sort: { order: 1 } },
   clients: { M: Client, perm: 'content', search: ['name'], sort: { order: 1 } },
   faqs: { M: Faq, perm: 'content', search: ['question', 'group'], sort: { group: 1, order: 1 } },
@@ -140,6 +142,10 @@ router.get('/dashboard', wrap(async (req, res) => {
     jobs.push(Page.countDocuments({ $or: [{ publishState: 'draft' }, { draft: { $ne: null } }] }).then((n) => (out.draftPages = n)));
     jobs.push(Service.countDocuments({ active: true }).then((n) => (out.activeServices = n)));
   }
+  if (can(role, 'content')) {
+    jobs.push(Tender.countDocuments({ status: 'open', ...liveFilter(), $or: [{ closingDate: null }, { closingDate: { $gte: new Date() } }] }).then((n) => (out.openTenders = n)));
+    jobs.push(Notice.countDocuments(liveFilter()).then((n) => (out.liveNotices = n)));
+  }
   if (can(role, 'projects')) jobs.push(Project.countDocuments().then((n) => (out.projects = n)));
   if (can(role, 'enquiries')) jobs.push(Enquiry.countDocuments({ status: 'new' }).then((n) => (out.newEnquiries = n)));
   if (can(role, 'careers')) jobs.push(CareerApplication.countDocuments({ status: 'new' }).then((n) => (out.newApplications = n)));
@@ -151,6 +157,8 @@ router.get('/dashboard', wrap(async (req, res) => {
   add(Page, 'pages', 'content', 'title');
   add(Service, 'services', 'content', 'title');
   add(Blog, 'blogs', 'content', 'title');
+  add(Notice, 'notices', 'content', 'title');
+  add(Tender, 'tenders', 'content', 'title');
   add(Project, 'projects', 'projects', 'title');
   await Promise.all(jobs);
   out.recentUpdates = recent.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8);
@@ -168,7 +176,7 @@ router.get('/activity', requirePerm('logs'), wrap(async (req, res) => {
 }));
 
 router.get('/seo-audit', requirePerm('content'), wrap(async (_req, res) => {
-  const sources = [['Page', Page, 'pages'], ['Service', Service, 'services'], ['Industry', Industry, 'industries'], ['Blog', Blog, 'blogs'], ['Project', Project, 'projects']];
+  const sources = [['Page', Page, 'pages'], ['Service', Service, 'services'], ['Industry', Industry, 'industries'], ['Blog', Blog, 'blogs'], ['Notice', Notice, 'notices'], ['Tender', Tender, 'tenders'], ['Project', Project, 'projects']];
   const rows = await Promise.all(sources.map(async ([type, M, resource]) => {
     const docs = await M.find().select('title name slug seo').lean();
     return docs.map((d) => ({ type, resource, id: d._id, title: d.title || d.name, slug: d.slug, metaTitle: d.seo?.metaTitle || '', metaDescription: d.seo?.metaDescription || '', ogImage: d.seo?.ogImage || '' }));
@@ -272,7 +280,7 @@ router.get('/media', mediaPerm, wrap(async (req, res) => {
     filter.$or = [{ originalName: rx }, { alt: rx }, { tags: rx }];
   }
   if (typeof req.query.category === 'string' && req.query.category) filter.category = req.query.category;
-  if (req.query.kind === 'image' || req.query.kind === 'video') filter.kind = req.query.kind;
+  if (['image', 'video', 'document'].includes(req.query.kind)) filter.kind = req.query.kind;
   const [items, total, categories] = await Promise.all([
     Media.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Media.countDocuments(filter),

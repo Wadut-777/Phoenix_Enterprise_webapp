@@ -68,6 +68,18 @@ export type Job = {
   slug: string; title: string; department?: string; location?: string; employmentType?: string; summary?: string;
   responsibilities: string[]; requirements: string[]; closingDate?: string;
 };
+export type FileLink = { label?: string; url: string };
+export type Notice = {
+  _id: string; slug: string; title: string; category: string; summary?: string; content: string[]; noticeDate: string;
+  expiryDate?: string; pinned?: boolean; important?: boolean; attachments: FileLink[]; seo?: Seo;
+};
+export type Tender = {
+  _id: string; slug: string; title: string; tenderNo?: string; category: string; summary?: string; content: string[];
+  publishedAt: string; preBidDate?: string; closingDate?: string; status: 'open' | 'closed' | 'awarded' | 'cancelled';
+  effectiveStatus: 'open' | 'closed' | 'awarded' | 'cancelled'; estimatedValue?: string; emd?: string; location?: string;
+  contactPerson?: string; contactEmail?: string; outcomeNote?: string; documents: FileLink[];
+  corrigenda?: { title: string; date?: string; url?: string }[]; seo?: Seo;
+};
 export type MenuItem = { label: string; url: string; children?: { label: string; url: string }[] };
 export type Settings = {
   company?: { name?: string; tagline?: string; logo?: string; about?: string };
@@ -98,6 +110,21 @@ export const useIndustry = (slug: string) =>
   useGet<{ industry: Industry; services: Service[]; projects: Project[] }>(['industry', slug], `/industries/${slug}`);
 export const useBlogs = (type?: string) => useGet<{ items: Blog[] }>(['blogs', type], `/blogs${type ? `?type=${type}` : ''}`);
 export const useBlog = (slug: string) => useGet<Blog>(['blog', slug], `/blogs/${slug}`);
+export const useNotices = (opts: { category?: string; pinned?: boolean; limit?: number } = {}) => {
+  const q = new URLSearchParams();
+  if (opts.category) q.set('category', opts.category);
+  if (opts.pinned) q.set('pinned', '1');
+  if (opts.limit) q.set('limit', String(opts.limit));
+  return useGet<{ items: Notice[]; categories: string[] }>(['notices', opts], `/notices?${q}`);
+};
+export const useNotice = (slug: string) => useGet<Notice>(['notice', slug], `/notices/${slug}`);
+export const useTenders = (opts: { status?: string; limit?: number } = {}) => {
+  const q = new URLSearchParams();
+  if (opts.status) q.set('status', opts.status);
+  if (opts.limit) q.set('limit', String(opts.limit));
+  return useGet<{ items: Tender[] }>(['tenders', opts], `/tenders?${q}`);
+};
+export const useTender = (slug: string) => useGet<Tender>(['tender', slug], `/tenders/${slug}`);
 export const useJobs = () => useGet<{ items: Job[] }>(['jobs'], '/jobs');
 export const useJob = (slug: string) => useGet<Job>(['job', slug], `/jobs/${slug}`);
 export const useTestimonials = () =>

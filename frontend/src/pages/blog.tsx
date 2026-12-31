@@ -5,15 +5,12 @@ import { NotFound } from './core';
 
 const fmt = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
-export function BlogList({ type }: { type: 'news' | 'insight' }) {
+export function BlogGrid({ type }: { type: 'news' | 'insight' }) {
   const label = type === 'news' ? 'News & Updates' : 'Insights';
   const base = type === 'news' ? '/news' : '/insights';
   const { data, isLoading, error, refetch } = useBlogs(type);
-  useSeo({ title: label, description: `${label} from Phoenix Enterprise.` });
   return (
     <>
-      <PageHero eyebrow={type === 'news' ? 'Latest' : 'Blog'} title={label} />
-      <Breadcrumbs trail={[{ label }]} />
       <section className="section">
         <div className="container-site">
           {isLoading ? <Loading /> : error ? <ErrorState onRetry={refetch} /> : !data?.items.length ? <Empty>Nothing published yet. Please check back soon.</Empty> : (
