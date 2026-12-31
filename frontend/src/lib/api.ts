@@ -52,7 +52,7 @@ export type Service = {
 };
 export type Category = { _id: string; slug: string; name: string };
 export type Project = {
-  _id: string; slug: string; title: string; category?: Category; client?: string; location?: string;
+  _id: string; slug: string; title: string; category?: Category; client?: string; location?: string; latitude?: number; longitude?: number;
   projectStatus: 'Completed' | 'Ongoing'; completionDate?: string; summary?: string; description: string[]; scope: string[];
   coverImage?: string; gallery: Img[]; beforeAfter: { before: string; after: string; caption?: string }[];
   featured: boolean; isPlaceholder?: boolean; seo?: Seo;

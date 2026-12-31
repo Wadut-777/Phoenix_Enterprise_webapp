@@ -206,6 +206,45 @@ export const blockDefs: Record<string, BlockDef> = {
     ] }],
     defaults: () => ({ eyebrow: '', heading: 'Downloads', intro: '', items: [] }),
   },
+  certifications: {
+    label: 'Certifications & compliance', description: 'Registrations, certificates and licences with downloadable copies. Add only what you hold.',
+    fields: [...head, { key: 'items', label: 'Certificates', type: 'list', itemLabel: 'Certificate', fields: [
+      { key: 'title', label: 'Title', type: 'text' }, { key: 'issuer', label: 'Issued by', type: 'text' },
+      { key: 'number', label: 'Number (optional)', type: 'text' }, { key: 'validUntil', label: 'Valid until (optional)', type: 'text' },
+      { key: 'image', label: 'Logo or badge (optional)', type: 'image' }, { key: 'file', label: 'Certificate file (optional)', type: 'file' },
+    ] }],
+    defaults: () => ({ eyebrow: 'Compliance', heading: 'Certifications & registrations', intro: '', items: [] }),
+  },
+  gallery: {
+    label: 'Photo gallery (lightbox)', description: 'A filterable photo grid that opens each photo full screen.',
+    fields: [...head, { key: 'items', label: 'Photos', type: 'list', itemLabel: 'Photo', fields: [
+      { key: 'image', label: 'Image', type: 'image' }, { key: 'caption', label: 'Caption', type: 'text' }, { key: 'category', label: 'Category (for filter buttons)', type: 'text' },
+    ] }],
+    defaults: () => ({ eyebrow: '', heading: 'Gallery', intro: '', items: [] }),
+  },
+  projectFacts: {
+    label: 'Project facts panel', description: 'Key facts such as client, location, area, duration. Empty values are hidden.',
+    fields: [{ key: 'heading', label: 'Heading', type: 'text' }, { key: 'items', label: 'Facts', type: 'list', itemLabel: 'Fact', fields: [
+      { key: 'label', label: 'Label', type: 'text' }, { key: 'value', label: 'Value', type: 'text' },
+    ] }],
+    defaults: () => ({ heading: 'Project at a glance', items: [{ label: 'Client', value: '' }, { label: 'Location', value: '' }, { label: 'Built-up area', value: '' }, { label: 'Duration', value: '' }, { label: 'Delivery method', value: '' }] }),
+  },
+  quoteWizard: {
+    label: 'Quote request wizard', description: 'A four-step enquiry (service, scale, location and timing, contact). Goes to Enquiries.',
+    fields: [...head, { key: 'scaleOptions', label: 'Project size options', type: 'lines', help: 'One per line, e.g. Small, Medium, Large.' },
+      { key: 'timelineOptions', label: 'Timeline options', type: 'lines' }],
+    defaults: () => ({ eyebrow: 'Get a quote', heading: 'Tell us about your project', intro: 'Four quick steps. We will respond with the next steps.', scaleOptions: ['Small', 'Medium', 'Large', 'Not sure yet'], timelineOptions: ['As soon as possible', 'Within 3 months', '3 to 6 months', 'Just planning'] }),
+  },
+  projectMap: {
+    label: 'Project map', description: 'Pick a project to see its location on a map. Add latitude and longitude to projects.',
+    fields: [...head, { key: 'zoom', label: 'Map zoom (1 to 18)', type: 'number' }],
+    defaults: () => ({ eyebrow: 'Where we build', heading: 'Project locations', intro: '', zoom: 13 }),
+  },
+  tenderCalendar: {
+    label: 'Tender calendar', description: 'A month view of tender closing dates, linking to each tender.',
+    fields: head,
+    defaults: () => ({ eyebrow: 'Procurement', heading: 'Tender calendar', intro: '' }),
+  },
   noticeTicker: {
     label: 'Notice strip', description: 'A slim bar of the latest or pinned notices.',
     fields: [

@@ -133,3 +133,11 @@ Run `backup.sh` nightly from cron, and copy `backups/` off the server.
 - **Page templates:** Admin → Pages → “New from template” (service page, project showcase, landing page, capability statement, tenders & notices hub). Templates use placeholder wording only; they start as drafts.
 - **Visibility** (Style & layout tab): show from / hide after dates, and hide on mobile or desktop. Hidden blocks stay in the editor with an amber label.
 - **Construction blocks:** capabilities/equipment, safety record (figures are entered by you, nothing is pre-filled), timeline, before/after slider and downloads.
+
+### More construction blocks
+- **Certifications & compliance:** certificate cards with optional badge image and downloadable copy. Starts empty.
+- **Photo gallery (lightbox):** filter buttons from the categories you enter; full-screen viewer with arrow keys and Esc.
+- **Project facts panel:** label and value pairs; blank values are hidden.
+- **Quote request wizard:** four steps (service, size, location and timing, contact). Submits to Enquiries with source `quote-wizard`; size and timeline options are editable.
+- **Project map:** add latitude and longitude to a project (Admin → Projects). Visitors pick a project to see it on OpenStreetMap. Needs outbound access to openstreetmap.org from the visitor's browser.
+- **Tender calendar:** month grid of tender closing dates linking to each tender.

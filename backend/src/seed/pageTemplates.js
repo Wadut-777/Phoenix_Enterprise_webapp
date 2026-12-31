@@ -20,9 +20,11 @@ export const PAGE_TEMPLATES = {
     label: 'Project showcase', description: 'Case-study layout: summary, before/after, milestones and downloads.',
     blocks: () => [
       header('Project', 'Project name', 'Location and type of project.'),
+      b('pf', 'projectFacts', { heading: 'Project at a glance', items: [{ label: 'Client', value: '' }, { label: 'Location', value: '' }, { label: 'Built-up area', value: '' }, { label: 'Duration', value: '' }] }),
       b('sm', 'richText', { heading: 'Challenge and solution', body: ['Describe the challenge.', 'Describe how it was solved.'] }),
       b('ba', 'beforeAfter', { eyebrow: 'Transformation', heading: 'Before and after', before: '', after: '', beforeLabel: 'Before', afterLabel: 'After' }),
       b('tl', 'timeline', { eyebrow: 'Milestones', heading: 'Project timeline', intro: '', items: [{ title: 'Start', text: 'Describe the milestone.' }, { title: 'Completion', text: 'Describe the milestone.' }] }),
+      b('gl', 'gallery', { eyebrow: '', heading: 'Gallery', intro: '', items: [] }),
       b('dl', 'downloads', { heading: 'Project documents', intro: '', items: [] }),
       cta('Planning a similar project?'),
     ],
@@ -41,6 +43,7 @@ export const PAGE_TEMPLATES = {
     blocks: () => [
       header('Company', 'Capability statement', 'What we can build, and how we keep sites safe.'),
       b('cp', 'capabilities', { eyebrow: 'Capabilities', heading: 'Equipment and capability', intro: '', items: [{ title: 'Capability one', text: 'Describe it.', image: '' }, { title: 'Capability two', text: 'Describe it.', image: '' }] }),
+      b('ce', 'certifications', { eyebrow: 'Compliance', heading: 'Certifications & registrations', intro: '', items: [] }),
       b('sf', 'safetyRecord', { eyebrow: 'Safety', heading: 'Health, safety and environment', statement: 'Describe the safety approach.', items: [] }),
       b('dl', 'downloads', { heading: 'Company documents', intro: '', items: [] }),
       cta('Request our full profile'),
@@ -50,6 +53,7 @@ export const PAGE_TEMPLATES = {
     label: 'Tenders & notices hub', description: 'Header with notices and tenders lists and a documents section.',
     blocks: () => [
       header('Procurement', 'Tenders and notices', 'Current tender invitations and official notices.'),
+      b('tc', 'tenderCalendar', { eyebrow: '', heading: 'Closing dates', intro: '' }),
       b('tn', 'listing', { source: 'tenders', limit: 10, eyebrow: '', heading: 'Tenders', intro: '' }),
       b('nt', 'listing', { source: 'notices', limit: 10, eyebrow: '', heading: 'Notices', intro: '' }),
       b('dl', 'downloads', { heading: 'Vendor documents', intro: '', items: [] }),

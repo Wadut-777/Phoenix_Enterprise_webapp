@@ -2,7 +2,7 @@ import { Fragment, createContext, useContext, useMemo, useState, type ReactNode 
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import {
-  useCategories, useClients, useFaqs, useIndustries, usePage, useProjects, useServices, useTestimonials,
+  api as apiFetch, useTenders, useCategories, useClients, useFaqs, useIndustries, usePage, useProjects, useServices, useTestimonials,
   type Block,
 } from '../lib/api';
 import { Arrow, Empty, ErrorState, Img, Loading, RichText, SmartLink } from './ui';
@@ -700,6 +700,280 @@ function Downloads({ p, style }: { p: P; style?: P }) {
   );
 }
 
+/* ---------------- certifications, gallery, facts ---------------- */
+function Certifications({ p, style }: { p: P; style?: P }) {
+  const editing = useEditing();
+  const items: P[] = p.items || [];
+  if (!items.length && !editing) return null;
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site">
+        <Head p={p} />
+        {!items.length && <Placeholder>Add the certificates and registrations you hold in the Content panel.</Placeholder>}
+        <div className="grid gap-px bg-stone sm:grid-cols-2 lg:grid-cols-4 [&>*]:bg-white">
+          {items.map((it, i) => (
+            <div key={i} className="flex flex-col p-6">
+              {it.image && <Img src={it.image} label={it.title} className="mb-4 h-16 w-full object-contain" />}
+              <Txt p={p} k={`items.${i}.title`} as="h3" className="block font-display text-lg font-bold" />
+              <Txt p={p} k={`items.${i}.issuer`} as="p" className="mt-1 block text-sm text-graphite/70" />
+              {(it.number || editing) && <p className="mt-3 text-xs text-concrete">No. <Txt p={p} k={`items.${i}.number`} as="span" /></p>}
+              {(it.validUntil || editing) && <p className="text-xs text-concrete">Valid until <Txt p={p} k={`items.${i}.validUntil`} as="span" /></p>}
+              {it.file && <a href={it.file} target="_blank" rel="noopener noreferrer" className="mt-4 text-xs font-semibold uppercase tracking-wider text-ember">View certificate</a>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </Wrap>
+  );
+}
+
+function Gallery({ p, style }: { p: P; style?: P }) {
+  const editing = useEditing();
+  const items: P[] = (p.items || []).filter((x: P) => x.image);
+  const cats = Array.from(new Set(items.map((x) => (x.category || '').trim()).filter(Boolean)));
+  const [cat, setCat] = useState('');
+  const [open, setOpen] = useState<number | null>(null);
+  const shown = items.filter((x) => !cat || (x.category || '').trim() === cat);
+  const move = (d: number) => setOpen((o) => (o === null ? o : (o + d + shown.length) % shown.length));
+  if (!items.length && !editing) return null;
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site">
+        <Head p={p} />
+        {!items.length && <Placeholder>Add photos in the Content panel.</Placeholder>}
+        {cats.length > 1 && (
+          <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter photos">
+            {['', ...cats].map((c) => (
+              <button key={c || 'all'} aria-pressed={cat === c} onClick={() => setCat(c)} className={`px-4 py-2 text-xs font-semibold uppercase tracking-wider ${cat === c ? 'bg-ink text-paper' : 'bg-stone hover:bg-ink/10'}`}>{c || 'All'}</button>
+            ))}
+          </div>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((it, i) => (
+            <button key={`${it.image}-${i}`} type="button" onClick={() => !editing && setOpen(i)} aria-label={`Enlarge: ${it.caption || 'photo'}`} className="group relative block overflow-hidden text-left">
+              <Img src={it.image} label={it.caption} className="aspect-[4/3] w-full transition-transform duration-500 group-hover:scale-105" />
+              {it.caption && <span className="absolute inset-x-0 bottom-0 bg-ink/70 px-3 py-2 text-xs text-paper">{it.caption}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      {open !== null && shown[open] && (
+        <div
+          role="dialog" aria-modal="true" aria-label="Photo viewer" tabIndex={-1} ref={(el) => el?.focus()}
+          className="fixed inset-0 z-[90] grid place-items-center bg-ink/95 p-4 outline-none"
+          onClick={() => setOpen(null)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setOpen(null); if (e.key === 'ArrowRight') move(1); if (e.key === 'ArrowLeft') move(-1); }}
+        >
+          <button className="absolute right-5 top-5 text-4xl text-paper" aria-label="Close" onClick={() => setOpen(null)}>×</button>
+          {shown.length > 1 && <>
+            <button className="absolute left-4 top-1/2 -translate-y-1/2 p-3 text-4xl text-paper" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); move(-1); }}>‹</button>
+            <button className="absolute right-4 top-1/2 -translate-y-1/2 p-3 text-4xl text-paper" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); move(1); }}>›</button>
+          </>}
+          <figure className="max-h-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
+            <img src={shown[open].image} alt={shown[open].caption || ''} className="max-h-[80vh] w-auto object-contain" />
+            {shown[open].caption && <figcaption className="mt-3 text-center text-sm text-paper/80">{shown[open].caption}</figcaption>}
+          </figure>
+        </div>
+      )}
+    </Wrap>
+  );
+}
+
+function ProjectFacts({ p, style }: { p: P; style?: P }) {
+  const editing = useEditing();
+  const items: P[] = (p.items || []).filter((x: P) => editing || x.value);
+  if (!items.length && !editing) return null;
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site">
+        {(p.heading || editing) && <Txt p={p} k="heading" as="h2" className="h-section mb-8 block" />}
+        <dl className="grid gap-px bg-stone sm:grid-cols-2 lg:grid-cols-3 [&>*]:bg-white">
+          {items.map((it, i) => (
+            <div key={i} className="p-6">
+              <Txt p={p} k={`items.${i}.label`} as="dt" className="block text-xs font-semibold uppercase tracking-wider text-concrete" />
+              <Txt p={p} k={`items.${i}.value`} as="dd" className="mt-1 block font-display text-xl font-bold" />
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Wrap>
+  );
+}
+
+/* ---------------- quote wizard ---------------- */
+const apiPost = (path: string, body: unknown) => apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
+
+function QuoteWizard({ p, style }: { p: P; style?: P }) {
+  const services = useServices();
+  const [step, setStep] = useState(0);
+  const [v, setV] = useState({ service: '', scale: '', location: '', timeline: '', details: '', name: '', email: '', phone: '', company: '', website: '' });
+  const [state, setState] = useState<{ kind: 'idle' | 'sending' | 'done' | 'error'; message?: string }>({ kind: 'idle' });
+  const set = (k: keyof typeof v, val: string) => setV((o) => ({ ...o, [k]: val }));
+  const steps = ['Service', 'Scale', 'Location & timing', 'Your details'];
+  const chip = (active: boolean) => `border px-4 py-3 text-left text-sm font-semibold transition-colors ${active ? 'border-ember bg-ember/10' : 'border-stone hover:border-ember'}`;
+  const scale: string[] = p.scaleOptions?.length ? p.scaleOptions : [];
+  const timeline: string[] = p.timelineOptions?.length ? p.timelineOptions : [];
+  const canNext = [!!v.service, !!v.scale || !scale.length, !!v.location.trim(), !!v.name.trim() && /\S+@\S+\.\S+/.test(v.email)][step];
+
+  async function submit() {
+    setState({ kind: 'sending' });
+    const message = [
+      `Quote request`, `Service: ${v.service}`, v.scale && `Project size: ${v.scale}`, `Location: ${v.location}`,
+      v.timeline && `Timeline: ${v.timeline}`, v.details && `Details: ${v.details}`,
+    ].filter(Boolean).join('\n');
+    try {
+      await apiPost('/enquiries', { name: v.name, email: v.email, phone: v.phone, company: v.company, service: v.service, message, source: 'quote-wizard', website: v.website });
+      setState({ kind: 'done' });
+    } catch (e: any) { setState({ kind: 'error', message: e?.message || 'Could not send your request.' }); }
+  }
+
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site max-w-3xl">
+        <Head p={p} />
+        {state.kind === 'done' ? (
+          <div role="status" className="border border-ember bg-white p-8">
+            <p className="font-display text-2xl font-bold">Thank you.</p>
+            <p className="mt-2 text-graphite/80">Your request has been received. Our team will get back to you shortly.</p>
+          </div>
+        ) : (
+          <div className="border border-stone bg-white p-6 sm:p-10">
+            <ol className="mb-8 flex gap-2 text-[11px] font-semibold uppercase tracking-wider" aria-label="Progress">
+              {steps.map((s, i) => <li key={s} aria-current={i === step ? 'step' : undefined} className={`flex-1 border-t-4 pt-2 ${i <= step ? 'border-ember text-ink' : 'border-stone text-concrete'}`}>{i + 1}. {s}</li>)}
+            </ol>
+            <div className="absolute -left-[9999px]" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={v.website} onChange={(e) => set('website', e.target.value)} /></label></div>
+            {step === 0 && (
+              <fieldset><legend className="label">What do you need?</legend>
+                {services.isLoading ? <Loading /> : <div className="grid gap-3 sm:grid-cols-2">
+                  {[...(services.data?.items.map((s) => s.title) ?? []), 'Something else'].map((t) => <button key={t} type="button" aria-pressed={v.service === t} onClick={() => set('service', t)} className={chip(v.service === t)}>{t}</button>)}
+                </div>}
+              </fieldset>
+            )}
+            {step === 1 && (
+              <fieldset><legend className="label">Approximate project size</legend>
+                {scale.length ? <div className="grid gap-3 sm:grid-cols-2">{scale.map((t) => <button key={t} type="button" aria-pressed={v.scale === t} onClick={() => set('scale', t)} className={chip(v.scale === t)}>{t}</button>)}</div> : <p className="text-sm text-concrete">No size options configured.</p>}
+              </fieldset>
+            )}
+            {step === 2 && (
+              <div className="space-y-5">
+                <div><label className="label" htmlFor="qw-loc">Project location *</label><input id="qw-loc" className="field" value={v.location} onChange={(e) => set('location', e.target.value)} /></div>
+                {!!timeline.length && <fieldset><legend className="label">When do you want to start?</legend><div className="grid gap-3 sm:grid-cols-2">{timeline.map((t) => <button key={t} type="button" aria-pressed={v.timeline === t} onClick={() => set('timeline', t)} className={chip(v.timeline === t)}>{t}</button>)}</div></fieldset>}
+                <div><label className="label" htmlFor="qw-det">Anything else we should know?</label><textarea id="qw-det" rows={3} className="field" value={v.details} onChange={(e) => set('details', e.target.value)} /></div>
+              </div>
+            )}
+            {step === 3 && (
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div><label className="label" htmlFor="qw-name">Name *</label><input id="qw-name" className="field" autoComplete="name" value={v.name} onChange={(e) => set('name', e.target.value)} /></div>
+                <div><label className="label" htmlFor="qw-email">Email *</label><input id="qw-email" type="email" className="field" autoComplete="email" value={v.email} onChange={(e) => set('email', e.target.value)} /></div>
+                <div><label className="label" htmlFor="qw-phone">Phone</label><input id="qw-phone" className="field" autoComplete="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} /></div>
+                <div><label className="label" htmlFor="qw-co">Company</label><input id="qw-co" className="field" value={v.company} onChange={(e) => set('company', e.target.value)} /></div>
+              </div>
+            )}
+            {state.kind === 'error' && <p role="alert" className="mt-4 text-sm text-red-700">{state.message}</p>}
+            <div className="mt-8 flex justify-between gap-3">
+              <button type="button" className="btn-outline text-ink disabled:opacity-40" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+              {step < 3
+                ? <button type="button" className="btn-primary disabled:opacity-50" disabled={!canNext} onClick={() => setStep(step + 1)}>Next</button>
+                : <button type="button" className="btn-primary disabled:opacity-50" disabled={!canNext || state.kind === 'sending'} onClick={submit}>{state.kind === 'sending' ? 'Sending…' : 'Send request'}</button>}
+            </div>
+          </div>
+        )}
+      </div>
+    </Wrap>
+  );
+}
+
+/* ---------------- project map ---------------- */
+function ProjectMap({ p, style }: { p: P; style?: P }) {
+  const { data, isLoading, error, refetch } = useProjects({ limit: 60 });
+  const pts = (data?.items ?? []).filter((x) => Number.isFinite(x.latitude) && Number.isFinite(x.longitude));
+  const [sel, setSel] = useState(0);
+  const cur = pts[Math.min(sel, Math.max(pts.length - 1, 0))];
+  const zoom = Math.min(18, Math.max(1, Math.round(+p.zoom || 13)));
+  // OpenStreetMap embeds a bounding box; this one is sized from the zoom level.
+  const d = 360 / 2 ** zoom * 1.5;
+  const src = cur ? `https://www.openstreetmap.org/export/embed.html?bbox=${cur.longitude! - d},${cur.latitude! - d / 2},${cur.longitude! + d},${cur.latitude! + d / 2}&layer=mapnik&marker=${cur.latitude},${cur.longitude}` : '';
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site">
+        <Head p={p} />
+        {isLoading ? <Loading /> : error ? <ErrorState onRetry={refetch} /> : !pts.length ? <Empty>No project locations yet. Add latitude and longitude to projects in the CMS.</Empty> : (
+          <div className="grid gap-px bg-stone lg:grid-cols-[320px_1fr] [&>*]:bg-white">
+            <ul className="max-h-[480px] divide-y divide-stone overflow-y-auto">
+              {pts.map((x, i) => (
+                <li key={x._id}>
+                  <button type="button" aria-pressed={i === sel} onClick={() => setSel(i)} className={`block w-full p-4 text-left ${i === sel ? 'bg-ember/10' : 'hover:bg-paper'}`}>
+                    <span className="block font-display font-bold">{x.title}</span>
+                    {x.location && <span className="block text-sm text-concrete">{x.location}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div>
+              <iframe title={`Map: ${cur?.title}`} src={src} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-[480px] w-full border-0" />
+              <p className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+                <Link to={`/projects/${cur?.slug}`} className="font-semibold text-ember">View project</Link>
+                <a className="text-concrete underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${cur?.latitude}&mlon=${cur?.longitude}#map=${zoom}/${cur?.latitude}/${cur?.longitude}`}>Open larger map</a>
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    </Wrap>
+  );
+}
+
+/* ---------------- tender calendar ---------------- */
+function TenderCalendar({ p, style }: { p: P; style?: P }) {
+  const { data, isLoading, error, refetch } = useTenders({ limit: 100 });
+  const now = new Date();
+  const [cur, setCur] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const first = new Date(cur.y, cur.m, 1);
+  const days = new Date(cur.y, cur.m + 1, 0).getDate();
+  const lead = (first.getDay() + 6) % 7; // week starts on Monday
+  const byDay = new Map<number, NonNullable<typeof data>['items']>();
+  for (const t of data?.items ?? []) {
+    if (!t.closingDate) continue;
+    const c = new Date(t.closingDate);
+    if (c.getFullYear() === cur.y && c.getMonth() === cur.m) byDay.set(c.getDate(), [...(byDay.get(c.getDate()) || []), t]);
+  }
+  const shift = (d: number) => setCur(({ y, m }) => { const n = new Date(y, m + d, 1); return { y: n.getFullYear(), m: n.getMonth() }; });
+  const today = now.getFullYear() === cur.y && now.getMonth() === cur.m ? now.getDate() : -1;
+  const cells = Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => i - lead + 1);
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site">
+        <Head p={p} />
+        {isLoading ? <Loading /> : error ? <ErrorState onRetry={refetch} /> : (
+          <>
+            <div className="mb-4 flex items-center justify-between">
+              <button className="btn-outline !px-4 !py-2 text-ink" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
+              <p className="font-display text-xl font-bold" aria-live="polite">{first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
+              <button className="btn-outline !px-4 !py-2 text-ink" onClick={() => shift(1)} aria-label="Next month">›</button>
+            </div>
+            <div className="grid grid-cols-7 gap-px bg-stone text-xs [&>*]:bg-white">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="p-2 text-center font-semibold uppercase tracking-wider text-concrete">{d}</div>)}
+              {cells.map((d, i) => {
+                const ok = d >= 1 && d <= days;
+                return (
+                  <div key={i} className={`min-h-[72px] p-1.5 sm:min-h-[96px] ${ok ? '' : '!bg-paper'} ${d === today ? 'outline outline-2 -outline-offset-2 outline-ember' : ''}`}>
+                    {ok && <span className="text-concrete">{d}</span>}
+                    {ok && byDay.get(d)?.map((t) => (
+                      <Link key={t._id} to={`/tenders/${t.slug}`} title={t.title} className={`mt-1 block truncate px-1.5 py-1 text-[11px] font-semibold ${t.effectiveStatus === 'open' ? 'bg-green-700 text-white' : 'bg-stone text-graphite'}`}>{t.tenderNo || t.title}</Link>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+            {!byDay.size && <p className="mt-4 text-sm text-concrete">No tenders close this month.</p>}
+            <p className="mt-3 text-xs text-concrete"><span className="mr-1 inline-block h-2.5 w-2.5 bg-green-700 align-middle" /> Open · <span className="mr-1 inline-block h-2.5 w-2.5 bg-stone align-middle" /> Closed or awarded</p>
+          </>
+        )}
+      </div>
+    </Wrap>
+  );
+}
+
 /* ---------------- registry ---------------- */
 import { ServicesList } from '../pages/services';
 import { ProjectsList } from '../pages/projects';
@@ -788,6 +1062,12 @@ const registry: Record<string, (a: { p: P; style?: P; id?: string }) => JSX.Elem
   timeline: Timeline,
   beforeAfter: BeforeAfter,
   downloads: Downloads,
+  certifications: Certifications,
+  gallery: Gallery,
+  projectFacts: ProjectFacts,
+  quoteWizard: QuoteWizard,
+  projectMap: ProjectMap,
+  tenderCalendar: TenderCalendar,
 };
 
 export function BlockRenderer({ blocks }: { blocks: Block[] }) {

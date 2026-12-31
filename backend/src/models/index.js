@@ -93,6 +93,9 @@ export const Project = def(
       industrySlug: String,
       client: String,
       location: String,
+      // Optional map position (decimal degrees) used by the Project map block.
+      latitude: { type: Number, min: -90, max: 90 },
+      longitude: { type: Number, min: -180, max: 180 },
       projectStatus: { type: String, enum: ['Completed', 'Ongoing'], default: 'Completed', index: true },
       completionDate: Date,
       summary: String,

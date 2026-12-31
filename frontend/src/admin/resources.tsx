@@ -87,6 +87,8 @@ export const resources: Record<string, Cfg> = {
       { key: 'serviceSlugs', label: 'Services delivered', type: 'multiref', source: 'services', valueKey: 'slug', labelKey: 'title' },
       { key: 'industrySlug', label: 'Industry', type: 'ref', source: 'industries', valueKey: 'slug', labelKey: 'name' },
       text('client', 'Client name'), text('location', 'Location'),
+      { key: 'latitude', label: 'Map latitude (optional)', type: 'number', help: 'Decimal degrees, e.g. 26.1445. Used by the Project map block.' },
+      { key: 'longitude', label: 'Map longitude (optional)', type: 'number', help: 'Decimal degrees, e.g. 91.7362.' },
       { key: 'projectStatus', label: 'Project status', type: 'select', options: [{ value: 'Completed', label: 'Completed' }, { value: 'Ongoing', label: 'Ongoing' }] },
       { key: 'completionDate', label: 'Completion date', type: 'date' },
       { key: 'summary', label: 'Short summary', type: 'textarea' },
