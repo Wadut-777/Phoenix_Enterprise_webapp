@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, post, put } from '../lib/adminApi';
 import { useAuth } from '../lib/auth';
 import { BlockRenderer } from '../components/blocks';
-import { EditCtx, setPath, type EditApi } from '../components/edit';
+import { EditCtx, normalizeBlocks, setPath, type EditApi } from '../components/edit';
 import { ErrorState, Loading } from '../components/ui';
 import type { Block } from '../lib/api';
 import { blockDefs, sectionTemplates, seoFields, styleFields, type Field } from '../lib/blockDefs';
@@ -16,6 +16,18 @@ type Status = 'saved' | 'dirty' | 'saving' | 'error';
 type Device = 'desktop' | 'tablet' | 'mobile';
 const WIDTH: Record<Device, string> = { desktop: '100%', tablet: '820px', mobile: '390px' };
 const newId = () => Math.random().toString(36).slice(2, 10);
+type AddTarget = { index: number; parent?: string; col?: number };
+/** Groups a flat block list into top-level blocks, each with the children that belong to it. */
+const toGroups = (blocks: Block[]): Block[][] => {
+  const norm = normalizeBlocks(blocks);
+  const groups: Block[][] = [];
+  for (const b of norm) (b.parent ? groups[groups.length - 1] : (groups.push([]), groups[groups.length - 1])).push(b);
+  return groups;
+};
+const withNewIds = (group: Block[]): Block[] => {
+  const map = new Map(group.map((b) => [b.id, newId()]));
+  return group.map((b) => ({ ...JSON.parse(JSON.stringify(b)), id: map.get(b.id)!, parent: b.parent ? map.get(b.parent) : undefined }));
+};
 const pageFields: Field[] = [{ key: 'title', label: 'Page title', type: 'text' }, { key: 'seo', label: 'SEO', type: 'group', fields: seoFields }];
 
 export default function EditorShell({ slug }: { slug: string }) {
@@ -49,7 +61,8 @@ function Editor({ slug }: { slug: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState(true);
   const [tab, setTab] = useState<'content' | 'style'>('content');
-  const [adding, setAdding] = useState<number | null>(null);
+  const [adding, setAdding] = useState<AddTarget | null>(null);
+  const sections = useQuery({ queryKey: ['sections'], queryFn: () => adminApi<{ items: { slug: string; title: string }[] }>('/admin/sections'), staleTime: 30_000 });
   const [publishing, setPublishing] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
   const [schedule, setSchedule] = useState('');
@@ -146,27 +159,32 @@ function Editor({ slug }: { slug: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [save, undo, redo]);
 
-  const insertSection = (t: (typeof sectionTemplates)[number], index: number) => {
-    const made: Block[] = t.blocks
-      .filter((b) => b.type !== 'html' || htmlOk)
-      .map((b) => ({ id: newId(), type: b.type, props: JSON.parse(JSON.stringify(b.props)), style: {} }));
-    const a = [...blocksRef.current];
-    a.splice(index, 0, ...made);
-    commit(a);
+  /** Puts new blocks at a top-level position, or inside a section column. */
+  const place = (made: Block[], at: AddTarget) => {
+    let next: Block[];
+    if (at.parent) {
+      next = normalizeBlocks([...blocksRef.current, ...made.map((b) => ({ ...b, parent: at.parent, col: at.col ?? 0 }))]);
+    } else {
+      const groups = toGroups(blocksRef.current);
+      groups.splice(at.index, 0, made);
+      next = groups.flat();
+    }
+    commit(next);
     setSelected(made[0]?.id ?? null);
     setPanel(true);
     setAdding(null);
   };
 
-  const insert = (type: string, index: number) => {
+  const insertSection = (t: (typeof sectionTemplates)[number], at: AddTarget) => {
+    const made: Block[] = t.blocks
+      .filter((b) => (b.type !== 'html' || htmlOk) && !(at.parent && b.type === 'section'))
+      .map((b) => ({ id: newId(), type: b.type, props: JSON.parse(JSON.stringify(b.props)), style: {} }));
+    place(made, at);
+  };
+
+  const insert = (type: string, at: AddTarget) => {
     const def = blockDefs[type];
-    const b: Block = { id: newId(), type, props: def.defaults(), style: {} };
-    const a = [...blocksRef.current];
-    a.splice(index, 0, b);
-    commit(a);
-    setSelected(b.id);
-    setPanel(true);
-    setAdding(null);
+    place([{ id: newId(), type, props: def.defaults(), style: {} }], at);
   };
 
   const api: EditApi = useMemo(() => ({
@@ -174,31 +192,61 @@ function Editor({ slug }: { slug: string }) {
     selectedId: selected,
     select: (id) => { setSelected(id); if (id) setPanel(true); },
     setProp: (id, path, value) => commit(blocksRef.current.map((b) => (b.id === id ? { ...b, props: setPath(b.props, path, value) } : b)), `p:${id}:${path}`),
+    // `from` and `to` are positions among the top-level blocks; a section's children travel with it.
     move: (from, to) => {
-      const a = [...blocksRef.current];
-      if (from < 0 || to < 0 || from >= a.length || to >= a.length) return;
-      const [x] = a.splice(from, 1);
-      a.splice(to, 0, x);
-      commit(a);
+      const g = toGroups(blocksRef.current);
+      if (from < 0 || to < 0 || from >= g.length || to >= g.length) return;
+      const [x] = g.splice(from, 1);
+      g.splice(to, 0, x);
+      commit(g.flat());
+    },
+    nudge: (id, dir) => {
+      const a = blocksRef.current;
+      const me = a.find((b) => b.id === id);
+      if (!me?.parent) return;
+      const sibs = a.filter((b) => b.parent === me.parent && (b.col || 0) === (me.col || 0));
+      const k = sibs.findIndex((b) => b.id === id);
+      const other = sibs[k + dir];
+      if (!other) return;
+      const ia = a.indexOf(me), ib = a.indexOf(other);
+      const c = [...a];
+      c[ia] = other; c[ib] = me;
+      commit(c);
     },
     remove: (id) => {
-      if (!confirm('Delete this block?')) return;
-      commit(blocksRef.current.filter((b) => b.id !== id));
+      const kids = blocksRef.current.filter((b) => b.parent === id).length;
+      if (!confirm(kids ? `Delete this section and the ${kids} block(s) inside it?` : 'Delete this block?')) return;
+      commit(blocksRef.current.filter((b) => b.id !== id && b.parent !== id));
       setSelected(null);
     },
     duplicate: (id) => {
-      const i = blocksRef.current.findIndex((b) => b.id === id);
-      if (i < 0) return;
-      const src = blocksRef.current[i];
-      if (src.type === 'html' && !htmlOk) { toast('Only administrators can duplicate custom HTML blocks.', 'err'); return; }
-      const copy: Block = { ...JSON.parse(JSON.stringify(src)), id: newId() };
-      const a = [...blocksRef.current];
-      a.splice(i + 1, 0, copy);
-      commit(a);
-      setSelected(copy.id);
+      const a = blocksRef.current;
+      const src = a.find((b) => b.id === id);
+      if (!src) return;
+      const group = src.parent ? [src] : a.filter((b) => b.id === id || b.parent === id);
+      if (group.some((b) => b.type === 'html') && !htmlOk) { toast('Only administrators can duplicate custom HTML blocks.', 'err'); return; }
+      const copy = withNewIds(group);
+      if (src.parent) copy[0].parent = src.parent;
+      const last = a.indexOf(group[group.length - 1]);
+      const c = [...a];
+      c.splice(last + 1, 0, ...copy);
+      commit(normalizeBlocks(c));
+      setSelected(copy[0].id);
     },
-    requestAdd: setAdding,
+    requestAdd: (index, target) => setAdding({ index, ...target }),
   }), [selected, commit, htmlOk, toast]);
+
+  async function saveAsReusable(block: Block) {
+    const name = prompt('Name for this reusable section:', '');
+    if (!name?.trim()) return;
+    const group = blocksRef.current.filter((b) => b.id === block.id || b.parent === block.id);
+    if (group.some((b) => b.type === 'savedSection')) { toast('A reusable section cannot contain another reusable section.', 'err'); return; }
+    try {
+      const made = await post<{ slug: string; title: string }>('/admin/sections', { name: name.trim(), blocks: group.map((b) => ({ ...b, parent: b.id === block.id ? undefined : b.parent })) });
+      qc.invalidateQueries({ queryKey: ['sections'] });
+      toast(`Saved “${made.title}”. Add it to any page from “Add to this page”.`);
+    } catch (e: any) { toast(e.message, 'err'); }
+  }
 
   const exit = () => nav(pathname);
   async function leave() {
@@ -275,6 +323,7 @@ function Editor({ slug }: { slug: string }) {
                     ? <p className="text-sm text-concrete">Only administrators can change custom HTML blocks.</p>
                     : <>
                         <p className="mb-4 text-xs text-concrete">Tip: click any text on the page to edit it directly.</p>
+                        {!sel.parent && sel.type !== 'savedSection' && <button type="button" className="mb-4 text-xs font-semibold text-ember" onClick={() => saveAsReusable(sel)}>Save as reusable section…</button>}
                         <FormEngine fields={def.fields} value={sel.props} onChange={(p) => commit(blocks.map((b) => (b.id === sel.id ? { ...b, props: p } : b)), `i:${sel.id}`)} isNew={false} />
                       </>
                 ) : (
@@ -308,7 +357,20 @@ function Editor({ slug }: { slug: string }) {
       </div>
 
       {adding !== null && (
-        <Modal title="Add to this page" onClose={() => setAdding(null)} size="max-w-3xl">
+        <Modal title={adding.parent ? 'Add inside this section' : 'Add to this page'} onClose={() => setAdding(null)} size="max-w-3xl">
+          {!adding.parent && !!sections.data?.items.length && (
+            <>
+              <p className="label">Reusable sections (shared across pages)</p>
+              <div className="mb-8 grid gap-3 sm:grid-cols-2">
+                {sections.data.items.map((r) => (
+                  <button key={r.slug} onClick={() => place([{ id: newId(), type: 'savedSection', props: { slug: r.slug }, style: {} }], adding)} className="border border-stone p-4 text-left transition-colors hover:border-ember hover:bg-paper">
+                    <p className="font-display font-bold">{r.title}</p>
+                    <p className="mt-1 text-sm text-concrete">Linked: edits to the original update this page too.</p>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <p className="label">Sections (several blocks at once)</p>
           <div className="mb-8 grid gap-3 sm:grid-cols-2">
             {sectionTemplates.map((t) => (
@@ -320,7 +382,7 @@ function Editor({ slug }: { slug: string }) {
           </div>
           <p className="label">Single blocks</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {Object.entries(blockDefs).filter(([t]) => t !== 'html' || htmlOk).map(([type, d]) => (
+            {Object.entries(blockDefs).filter(([t]) => (t !== 'html' || htmlOk) && !(adding.parent && (t === 'section' || t === 'savedSection'))).map(([type, d]) => (
               <button key={type} onClick={() => insert(type, adding)} className="border border-stone p-4 text-left transition-colors hover:border-ember hover:bg-paper">
                 <p className="font-display font-bold">{d.label}</p>
                 <p className="mt-1 text-sm text-concrete">{d.description}</p>

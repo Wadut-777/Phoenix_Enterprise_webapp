@@ -14,6 +14,7 @@ const nav: { to: string; label: string; perm: string; group: string }[] = [
   { to: '/admin/menus', label: 'Navigation menus', perm: 'settings', group: 'Website' },
   { to: '/admin/settings', label: 'Header, footer & settings', perm: 'settings', group: 'Website' },
   { to: '/admin/seo', label: 'SEO', perm: 'content', group: 'Website' },
+  { to: '/admin/sections', label: 'Reusable sections', perm: 'content', group: 'Website' },
   { to: '/admin/services', label: 'Services', perm: 'content', group: 'Content' },
   { to: '/admin/projects', label: 'Projects', perm: 'projects', group: 'Content' },
   { to: '/admin/project-categories', label: 'Project categories', perm: 'projects', group: 'Content' },
@@ -96,7 +97,7 @@ export default function AdminApp() {
           <Route path="login" element={<Login />} />
           <Route element={<Shell />}>
             <Route index element={<Dashboard />} />
-            {res('pages')}{res('services')}{res('projects')}{res('project-categories')}{res('industries')}
+            {res('pages')}{res('sections')}{res('services')}{res('projects')}{res('project-categories')}{res('industries')}
             {res('blogs', 'blog')}{res('notices')}{res('tenders')}{res('testimonials')}{res('clients')}{res('faqs')}{res('jobs')}{res('menus')}{res('users')}
             <Route path="media" element={<Guard perm="media"><MediaPage /></Guard>} />
             <Route path="enquiries" element={<Guard perm="enquiries"><Enquiries /></Guard>} />

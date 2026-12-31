@@ -32,3 +32,7 @@
 .edit-text:hover { outline: 1px dashed rgba(212, 80, 26, 0.7); outline-offset: 2px; }
 .edit-text:focus { outline: 2px solid #d4501a; outline-offset: 2px; }
 .edit-text:empty::before { content: attr(data-ph); opacity: 0.45; }
+
+/* Blocks placed inside a Section container: drop the page-level container and spacing. */
+.in-section .grid .container-site { max-width: none; padding-left: 0; padding-right: 0; }
+.in-section .grid .section { padding-top: 0; padding-bottom: 0; }

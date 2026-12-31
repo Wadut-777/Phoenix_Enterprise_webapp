@@ -9,6 +9,7 @@ import {
 } from '../models/index.js';
 import { authenticate, csrfCheck, requirePerm } from '../middleware/auth.js';
 import { can, canHtml, ROLES } from '../lib/rbac.js';
+import { PAGE_TEMPLATES } from '../seed/pageTemplates.js';
 import { assertSafe, cleanBlocks, htmlMap, httpError } from '../lib/sanitize.js';
 import { hashPassword, passwordProblem } from '../lib/password.js';
 import { processUpload, removeMediaDir } from '../lib/media.js';
@@ -24,7 +25,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const validId = (id) => mongoose.isValidObjectId(id);
 const slugify = (s) =>
   String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
-const RESERVED = new Set(['admin', 'api', 'services', 'projects', 'industries', 'careers', 'contact', 'faqs', 'news', 'insights', 'uploads', 'sitemap-xml', 'robots-txt', 'assets']);
+const RESERVED = new Set(['admin', 'api', 'services', 'projects', 'industries', 'careers', 'contact', 'faqs', 'notices', 'tenders', 'news', 'insights', 'uploads', 'sitemap-xml', 'robots-txt', 'assets']);
 const label = (d) => d.title || d.name || d.question || d.email || d.key || d.slug || String(d._id);
 const log = (req, action, resource, docId, summary) => logActivity({ user: req.user, action, resource, docId, summary, ip: req.ip });
 
@@ -266,6 +267,50 @@ router.put('/settings', requirePerm('settings'), wrap(async (req, res) => {
 }));
 
 /* ------------------------------------------------------------------ */
+/* Page templates and reusable (saved) sections                         */
+/* ------------------------------------------------------------------ */
+async function freeSlug(base) {
+  let slug = base || 'page';
+  for (let i = 2; await Page.exists({ slug }); i += 1) slug = `${base}-${i}`;
+  return slug;
+}
+
+router.get('/page-templates', pagePerm, (_req, res) => {
+  res.json({ items: Object.entries(PAGE_TEMPLATES).map(([key, t]) => ({ key, label: t.label, description: t.description })) });
+});
+
+router.post('/pages/from-template', pagePerm, wrap(async (req, res) => {
+  const t = PAGE_TEMPLATES[String(req.body?.template)];
+  if (!t) throw httpError(400, 'Unknown template.');
+  const title = String(req.body?.title || t.label).trim().slice(0, 120);
+  const base = slugify(req.body?.slug || title);
+  if (!base || RESERVED.has(base)) throw httpError(400, 'Choose a different page address.');
+  const slug = await freeSlug(base);
+  const blocks = cleanBlocks(t.blocks(), { allowHtml: false });
+  const page = await Page.create({ slug, title, blocks: [], publishState: 'draft', draft: { blocks, title, seo: {} } });
+  await log(req, 'create', 'pages', page._id, `Created "${title}" from the ${t.label} template`);
+  res.status(201).json(page.toJSON());
+}));
+
+router.get('/sections', pagePerm, wrap(async (_req, res) => {
+  const items = await Page.find({ template: 'section' }).select('title slug updatedAt').sort({ title: 1 }).lean();
+  res.json({ items });
+}));
+
+router.post('/sections', pagePerm, wrap(async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 80);
+  if (!name) throw httpError(400, 'Give the section a name.');
+  const blocks = cleanBlocks(req.body?.blocks || [], { allowHtml: canHtml(req.user.role) });
+  if (blocks.some((b) => b.type === 'savedSection')) throw httpError(400, 'A reusable section cannot contain another reusable section.');
+  const slug = await freeSlug(`section-${slugify(name)}`);
+  const page = await Page.create({
+    slug, title: name, template: 'section', blocks, publishState: 'published', seo: { noIndex: true },
+  });
+  await log(req, 'create', 'pages', page._id, `Saved reusable section "${name}"`);
+  res.status(201).json({ _id: page._id, slug, title: name });
+}));
+
+/* ------------------------------------------------------------------ */
 /* Media library                                                        */
 /* ------------------------------------------------------------------ */
 const upload = multer({ dest: tmpDir, limits: { fileSize: 60 * 1024 * 1024, files: 10 } });
@@ -407,7 +452,7 @@ router.delete('/applications/:id', requirePerm('careers'), wrap(async (req, res)
 /* ------------------------------------------------------------------ */
 /* Generic CRUD                                                         */
 /* ------------------------------------------------------------------ */
-const FILTER_KEYS = ['publishState', 'projectStatus', 'active', 'type', 'category', 'role', 'group'];
+const FILTER_KEYS = ['template', 'publishState', 'projectStatus', 'active', 'type', 'category', 'role', 'group'];
 
 router.get('/:resource', wrap(async (req, res) => {
   const d = resolve(req, res); if (!d) return;
@@ -422,6 +467,7 @@ router.get('/:resource', wrap(async (req, res) => {
     const v = req.query[k];
     if (typeof v === 'string' && v && d.M.schema.path(k)) filter[k] = v === 'true' ? true : v === 'false' ? false : v;
   }
+  if (d.M === Page && !filter.template) filter.template = { $ne: 'section' };
   let q = d.M.find(filter).sort(d.sort || { updatedAt: -1 }).skip((page - 1) * limit).limit(limit);
   if (d.populate) q = q.populate(d.populate);
   if (d.M === Page) q = q.select('-blocks');

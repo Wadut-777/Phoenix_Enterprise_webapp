@@ -23,6 +23,7 @@ export function ResourceManager({ cfg }: { cfg: Cfg }) {
   const params = new URLSearchParams({ page: String(page), limit: '25' });
   if (q) params.set('q', q);
   if (filter && cfg.filter) params.set(cfg.filter.key, filter);
+  for (const [k, v] of Object.entries(cfg.params || {})) params.set(k, v);
   const list = useQuery({ queryKey: ['res', cfg.endpoint, params.toString()], queryFn: () => adminApi<{ items: any[]; total: number }>(`/admin/${cfg.endpoint}?${params}`) });
   const refresh = () => { qc.invalidateQueries({ queryKey: ['res', cfg.endpoint] }); qc.invalidateQueries({ queryKey: ['ref'] }); };
 
@@ -56,6 +57,7 @@ export function ResourceManager({ cfg }: { cfg: Cfg }) {
   return (
     <>
       <PageTitle title={cfg.title}>
+        {cfg.toolbar}
         {cfg.canCreate !== false && <button className="btn-primary !py-2.5" onClick={() => open()}>+ New {cfg.singular}</button>}
       </PageTitle>
       {cfg.help && <p className="mb-6 max-w-3xl text-sm text-graphite/80">{cfg.help}</p>}

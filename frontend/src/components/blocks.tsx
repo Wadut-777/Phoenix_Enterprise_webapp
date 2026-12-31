@@ -1,14 +1,14 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import {
-  useCategories, useClients, useFaqs, useIndustries, useProjects, useServices, useTestimonials,
+  useCategories, useClients, useFaqs, useIndustries, usePage, useProjects, useServices, useTestimonials,
   type Block,
 } from '../lib/api';
 import { Arrow, Empty, ErrorState, Img, Loading, RichText, SmartLink } from './ui';
 import { ProjectCard, ServiceCard } from './cards';
 import { EnquiryForm } from './EnquiryForm';
-import { EditFrame, EditNote, InsertBar, Txt, useEdit, useEditing } from './edit';
+import { ChildFrame, EditCtx, EditFrame, EditNote, InsertBar, Txt, useEdit, useEditing } from './edit';
 
 type P = Record<string, any>;
 
@@ -483,6 +483,223 @@ function ContactFormBlock({ p, style }: { p: P; style?: P }) {
   );
 }
 
+/* ---------------- section container (columns holding other blocks) ---------------- */
+const KidsCtx = createContext<Map<string, Block[]>>(new Map());
+
+/** Visibility settings from the Style tab: a show window and hiding on mobile or desktop. */
+function visibility(style?: P) {
+  const now = Date.now();
+  const from = style?.showFrom ? new Date(style.showFrom).getTime() : 0;
+  const until = style?.showUntil ? new Date(style.showUntil).getTime() : 0;
+  const hidden = (!!from && from > now) || (!!until && until < now);
+  const cls = style?.hideOn === 'mobile' ? 'max-md:hidden' : style?.hideOn === 'desktop' ? 'md:hidden' : '';
+  const note = [
+    style?.showFrom && `from ${new Date(style.showFrom).toLocaleDateString()}`,
+    style?.showUntil && `until ${new Date(style.showUntil).toLocaleDateString()}`,
+    style?.hideOn && `hidden on ${style.hideOn}`,
+  ].filter(Boolean).join(' · ');
+  return { hidden, cls, note };
+}
+
+function VisibilityChip({ style }: { style?: P }) {
+  const { note } = visibility(style);
+  if (!note) return null;
+  return <p className="bg-amber-100 px-3 py-1 text-center text-[11px] font-semibold uppercase tracking-wider text-amber-900">Visibility: {note}</p>;
+}
+
+function Shown({ b }: { b: Block }) {
+  const C = registry[b.type];
+  const v = visibility(b.style);
+  if (!C || v.hidden) return null;
+  const el = <C p={b.props || {}} style={b.style} id={b.id} />;
+  return v.cls ? <div className={v.cls}>{el}</div> : el;
+}
+
+function Section({ p, style, id }: { p: P; style?: P; id?: string }) {
+  const edit = useEdit();
+  const editing = !!edit?.editing;
+  const kids = useContext(KidsCtx).get(id || '') ?? [];
+  const cols = Math.min(3, Math.max(1, Math.round(+p.columns || 1)));
+  const grid = ['', 'md:grid-cols-2', 'md:grid-cols-3'][cols - 1];
+  const width = p.width === 'narrow' ? 'container-site max-w-4xl' : p.width === 'full' ? 'px-4 sm:px-8' : 'container-site';
+  return (
+    <Wrap id={p.anchor || undefined} style={style} className="section in-section">
+      <div className={width}>
+        <Head p={p} />
+        <div className={`grid gap-8 lg:gap-12 ${grid}`}>
+          {Array.from({ length: cols }, (_, ci) => {
+            const mine = kids.filter((k) => Math.min(k.col || 0, cols - 1) === ci);
+            return (
+              <div key={ci} className="min-w-0 space-y-8">
+                {mine.map((k, j) => {
+                  if (!editing) return <Shown key={k.id} b={k} />;
+                  const C = registry[k.type];
+                  return (
+                    <ChildFrame key={k.id} block={k} first={j === 0} last={j === mine.length - 1}>
+                      <VisibilityChip style={k.style} />
+                      {C ? <C p={k.props || {}} style={k.style} id={k.id} /> : <Placeholder>Unknown block type “{k.type}”.</Placeholder>}
+                    </ChildFrame>
+                  );
+                })}
+                {editing && id && (
+                  <button type="button" onClick={() => edit!.requestAdd(0, { parent: id, col: ci })} className="w-full border border-dashed border-ember/60 py-4 text-xs font-semibold uppercase tracking-wider text-ember hover:bg-ember/5">
+                    + Add to {cols > 1 ? `column ${ci + 1}` : 'this section'}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Wrap>
+  );
+}
+
+/** A reusable section: the blocks of a saved section page, shared by every page that uses it. */
+function SavedSection({ p }: { p: P }) {
+  const editing = useEditing();
+  const { data, isLoading, error } = usePage(p.slug || '', !!p.slug);
+  if (!p.slug) return editing ? <Placeholder>Choose a reusable section in the Content panel.</Placeholder> : null;
+  if (isLoading) return editing ? <Placeholder>Loading reusable section…</Placeholder> : null;
+  if (error || !data) return editing ? <Placeholder>This reusable section no longer exists.</Placeholder> : null;
+  return (
+    <>
+      {editing && (
+        <p className="bg-ink px-4 py-2 text-center text-xs text-paper">
+          Reusable section “{data.title}”. Changes made there appear on every page that uses it.{' '}
+          <a className="font-semibold text-ember underline" href={`/${p.slug}?edit=1`} target="_blank" rel="noreferrer">Edit it ↗</a>
+        </p>
+      )}
+      <EditCtx.Provider value={null}><BlockRenderer blocks={data.blocks} /></EditCtx.Provider>
+    </>
+  );
+}
+
+/* ---------------- construction blocks ---------------- */
+function Capabilities({ p, style }: { p: P; style?: P }) {
+  const editing = useEditing();
+  const items: P[] = p.items || [];
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site">
+        <Head p={p} />
+        {!items.length && editing && <Placeholder>Add capabilities in the Content panel.</Placeholder>}
+        <div className="grid gap-px bg-stone sm:grid-cols-2 lg:grid-cols-3 [&>*]:bg-white">
+          {items.map((it, i) => (
+            <div key={i} className="p-0">
+              {it.image && <Img src={it.image} label={it.title} className="aspect-[16/10] w-full" />}
+              <div className="p-8">
+                <Txt p={p} k={`items.${i}.title`} as="h3" className="block font-display text-xl font-bold" />
+                <Txt p={p} k={`items.${i}.text`} as="p" multiline className="mt-3 block text-graphite/75" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Wrap>
+  );
+}
+
+function SafetyRecord({ p, style }: { p: P; style?: P }) {
+  const editing = useEditing();
+  const items: P[] = (p.items || []).filter((x: P) => editing || x.value);
+  return (
+    <Wrap style={style} className="section bg-ink text-paper">
+      <div className="container-site grid gap-12 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <Txt p={p} k="eyebrow" as="p" className="eyebrow" />
+          <Txt p={p} k="heading" as="h2" className="h-section block text-paper" />
+          <Txt p={p} k="statement" as="p" multiline className="mt-5 block text-lg leading-relaxed text-paper/75" />
+        </div>
+        <div className="lg:col-span-7">
+          {!items.length && editing && <p className="text-sm text-paper/60">Add safety figures in the Content panel. Only enter figures you can substantiate.</p>}
+          <dl className="grid gap-px bg-paper/15 sm:grid-cols-2 [&>*]:bg-ink">
+            {items.map((it, i) => (
+              <div key={i} className="p-8">
+                <Txt p={p} k={`items.${i}.value`} as="dd" className="block font-display text-4xl font-extrabold text-ember" />
+                <Txt p={p} k={`items.${i}.label`} as="dt" className="mt-2 block text-sm font-semibold uppercase tracking-wider" />
+                <Txt p={p} k={`items.${i}.note`} as="p" className="mt-2 block text-sm text-paper/60" />
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </Wrap>
+  );
+}
+
+function Timeline({ p, style }: { p: P; style?: P }) {
+  const editing = useEditing();
+  const items: P[] = p.items || [];
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site max-w-4xl">
+        <Head p={p} />
+        {!items.length && editing && <Placeholder>Add milestones in the Content panel.</Placeholder>}
+        <ol className="relative border-l-2 border-stone pl-8">
+          {items.map((it, i) => (
+            <li key={i} className="relative pb-10 last:pb-0">
+              <span className="absolute -left-[41px] top-1 grid h-5 w-5 place-items-center bg-ember text-[10px] font-bold text-white" aria-hidden="true">{i + 1}</span>
+              <Txt p={p} k={`items.${i}.date`} as="p" className="block text-xs font-semibold uppercase tracking-wider text-concrete" />
+              <Txt p={p} k={`items.${i}.title`} as="h3" className="block font-display text-xl font-bold" />
+              <Txt p={p} k={`items.${i}.text`} as="p" multiline className="mt-2 block text-graphite/75" />
+            </li>
+          ))}
+        </ol>
+      </div>
+    </Wrap>
+  );
+}
+
+function BeforeAfter({ p, style }: { p: P; style?: P }) {
+  const [pos, setPos] = useState(50);
+  const ready = p.before && p.after;
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site max-w-5xl">
+        <Head p={p} />
+        {!ready ? <Placeholder>Choose a before and an after image in the Content panel.</Placeholder> : (
+          <div className="relative aspect-[16/9] select-none overflow-hidden bg-stone">
+            <Img src={p.after} label={p.afterLabel || 'After'} className="!absolute inset-0 h-full w-full" />
+            <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
+              <Img src={p.before} label={p.beforeLabel || 'Before'} className="!absolute inset-0 h-full w-full" />
+            </div>
+            <span className="absolute left-3 top-3 bg-ink/80 px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-paper">{p.beforeLabel || 'Before'}</span>
+            <span className="absolute right-3 top-3 bg-ink/80 px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-paper">{p.afterLabel || 'After'}</span>
+            <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow" style={{ left: `${pos}%` }} />
+            <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(+e.target.value)} aria-label="Compare before and after" className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
+          </div>
+        )}
+      </div>
+    </Wrap>
+  );
+}
+
+function Downloads({ p, style }: { p: P; style?: P }) {
+  const editing = useEditing();
+  const items: P[] = (p.items || []).filter((x: P) => editing || x.url);
+  if (!items.length && !editing) return null;
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site max-w-4xl">
+        <Head p={p} />
+        {!items.length && <Placeholder>Add documents in the Content panel (upload PDFs in the Media library first).</Placeholder>}
+        <ul className="divide-y divide-stone border-y border-stone">
+          {items.map((it, i) => (
+            <li key={i} className="flex items-center justify-between gap-6 py-5">
+              <div>
+                <Txt p={p} k={`items.${i}.label`} as="p" className="block font-display text-lg font-bold" />
+                <Txt p={p} k={`items.${i}.description`} as="p" className="block text-sm text-graphite/70" />
+              </div>
+              {it.url && <a href={it.url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-semibold uppercase tracking-wider text-ember">Download</a>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Wrap>
+  );
+}
+
 /* ---------------- registry ---------------- */
 import { ServicesList } from '../pages/services';
 import { ProjectsList } from '../pages/projects';
@@ -540,7 +757,7 @@ function NoticeTickerBlock({ p }: { p: P }) {
   return <NoticeStrip heading={p.heading} limit={p.limit ? +p.limit : 5} pinnedOnly={!!p.pinnedOnly} />;
 }
 
-const registry: Record<string, (a: { p: P; style?: P }) => JSX.Element | null> = {
+const registry: Record<string, (a: { p: P; style?: P; id?: string }) => JSX.Element | null> = {
   hero: Hero,
   intro: Intro,
   richText: RichTextBlock,
@@ -564,39 +781,53 @@ const registry: Record<string, (a: { p: P; style?: P }) => JSX.Element | null> =
   pageHeader: PageHeader,
   listing: Listing,
   noticeTicker: NoticeTickerBlock,
+  section: Section,
+  savedSection: SavedSection,
+  capabilities: Capabilities,
+  safetyRecord: SafetyRecord,
+  timeline: Timeline,
+  beforeAfter: BeforeAfter,
+  downloads: Downloads,
 };
 
 export function BlockRenderer({ blocks }: { blocks: Block[] }) {
   const edit = useEdit();
+  const { tops, kids } = useMemo(() => {
+    const ids = new Set(blocks.map((b) => b.id));
+    const kids = new Map<string, Block[]>();
+    const tops: Block[] = [];
+    for (const b of blocks) {
+      if (b.parent && ids.has(b.parent)) kids.set(b.parent, [...(kids.get(b.parent) || []), b]);
+      else tops.push(b);
+    }
+    return { tops, kids };
+  }, [blocks]);
+
   if (!edit?.editing) {
-    return (
-      <>
-        {blocks.map((b) => {
-          const C = registry[b.type];
-          return C ? <C key={b.id} p={b.props || {}} style={b.style} /> : null;
-        })}
-      </>
-    );
+    return <KidsCtx.Provider value={kids}>{tops.map((b) => <Shown key={b.id} b={b} />)}</KidsCtx.Provider>;
   }
   return (
-    <div
-      // Links and forms must not fire while editing.
-      onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) e.preventDefault(); }}
-      onSubmitCapture={(e) => e.preventDefault()}
-    >
-      <InsertBar index={0} />
-      {blocks.map((b, i) => {
-        const C = registry[b.type];
-        return (
-          <Fragment key={b.id}>
-            <EditFrame block={b} index={i} count={blocks.length}>
-              {C ? <C p={b.props || {}} style={b.style} /> : <Placeholder>Unknown block type “{b.type}”.</Placeholder>}
-            </EditFrame>
-            <InsertBar index={i + 1} />
-          </Fragment>
-        );
-      })}
-      {!blocks.length && <Placeholder>This page is empty. Use “Add block” to start building.</Placeholder>}
-    </div>
+    <KidsCtx.Provider value={kids}>
+      <div
+        // Links and forms must not fire while editing.
+        onClickCapture={(e) => { if ((e.target as HTMLElement).closest('a')) e.preventDefault(); }}
+        onSubmitCapture={(e) => e.preventDefault()}
+      >
+        <InsertBar index={0} />
+        {tops.map((b, i) => {
+          const C = registry[b.type];
+          return (
+            <Fragment key={b.id}>
+              <EditFrame block={b} index={i} count={tops.length}>
+                <VisibilityChip style={b.style} />
+                {C ? <C p={b.props || {}} style={b.style} id={b.id} /> : <Placeholder>Unknown block type “{b.type}”.</Placeholder>}
+              </EditFrame>
+              <InsertBar index={i + 1} />
+            </Fragment>
+          );
+        })}
+        {!tops.length && <Placeholder>This page is empty. Use “Add block” to start building.</Placeholder>}
+      </div>
+    </KidsCtx.Provider>
   );
 }

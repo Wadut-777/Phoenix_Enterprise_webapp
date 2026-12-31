@@ -4,6 +4,7 @@ export const BLOCK_TYPES = [
   'hero', 'intro', 'richText', 'textImage', 'twoColumn', 'fullImage', 'serviceGrid', 'projectGallery',
   'featureList', 'industries', 'process', 'stats', 'clients', 'testimonials', 'people', 'faq', 'video',
   'cta', 'contactForm', 'html', 'pageHeader', 'listing', 'noticeTicker',
+  'section', 'savedSection', 'capabilities', 'safetyRecord', 'timeline', 'beforeAfter', 'downloads',
 ];
 
 const BAD_URL = /^\s*(javascript|vbscript|data):/i;
@@ -39,6 +40,14 @@ function cleanStyle(style) {
     if (style[k] !== '' && style[k] != null && Number.isFinite(n)) out[k] = Math.min(400, Math.max(0, Math.round(n)));
   }
   if (ALIGN.includes(style.align)) out.align = style.align;
+  // Visibility: optional show window and device hiding.
+  for (const k of ['showFrom', 'showUntil']) {
+    if (typeof style[k] === 'string' && style[k]) {
+      const d = new Date(style[k]);
+      if (!Number.isNaN(d.getTime())) out[k] = d.toISOString();
+    }
+  }
+  if (['mobile', 'desktop'].includes(style.hideOn)) out.hideOn = style.hideOn;
   return out;
 }
 
@@ -51,7 +60,7 @@ export function cleanBlocks(blocks, { allowHtml = false, existingHtml = new Map(
   if (!Array.isArray(blocks)) throw httpError(400, 'Blocks must be a list.');
   if (blocks.length > 150) throw httpError(400, 'Too many blocks on one page.');
   const seen = new Set();
-  return blocks.map((b) => {
+  const cleaned = blocks.map((b) => {
     if (!b || typeof b !== 'object') throw httpError(400, 'Invalid block.');
     const id = String(b.id || '');
     if (!/^[\w-]{1,40}$/.test(id) || seen.has(id)) throw httpError(400, 'Invalid or duplicate block id.');
@@ -67,8 +76,23 @@ export function cleanBlocks(blocks, { allowHtml = false, existingHtml = new Map(
     } else {
       assertSafe(props);
     }
-    return { id, type: b.type, props, style: cleanStyle(b.style) };
+    const out = { id, type: b.type, props, style: cleanStyle(b.style) };
+    if (b.parent) {
+      out.parent = String(b.parent);
+      const col = Number(b.col);
+      out.col = Number.isInteger(col) ? Math.min(2, Math.max(0, col)) : 0;
+    }
+    return out;
   });
+  // Nesting rules: one level only, and the parent must be a section block on this page.
+  const byId = new Map(cleaned.map((x) => [x.id, x]));
+  for (const x of cleaned) {
+    if (!x.parent) continue;
+    const parent = byId.get(x.parent);
+    if (!parent || parent.type !== 'section' || parent.parent) throw httpError(400, 'A block can only be placed inside a section.');
+    if (x.type === 'section') throw httpError(400, 'Sections cannot be nested inside sections.');
+  }
+  return cleaned;
 }
 
 export function htmlMap(...blockLists) {

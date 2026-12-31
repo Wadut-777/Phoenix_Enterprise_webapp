@@ -11,8 +11,23 @@ export type EditApi = {
   move: (from: number, to: number) => void;
   remove: (id: string) => void;
   duplicate: (id: string) => void;
-  requestAdd: (index: number) => void;
+  /** Move a block inside a section column up (-1) or down (+1). */
+  nudge: (id: string, dir: -1 | 1) => void;
+  requestAdd: (index: number, target?: { parent: string; col: number }) => void;
 };
+
+/** Top-level blocks in order, each followed by its children (blocks with a `parent`). */
+export function normalizeBlocks(blocks: Block[]): Block[] {
+  const ids = new Set(blocks.map((b) => b.id));
+  const kids = new Map<string, Block[]>();
+  const tops: Block[] = [];
+  for (const b of blocks) {
+    if (b.parent && ids.has(b.parent)) kids.set(b.parent, [...(kids.get(b.parent) || []), b]);
+    else tops.push(b.parent ? { ...b, parent: undefined, col: undefined } : b);
+  }
+  return tops.flatMap((t) => [t, ...(kids.get(t.id) || [])]);
+}
+
 
 export const EditCtx = createContext<EditApi | null>(null);
 export const BlockCtx = createContext<{ id: string } | null>(null);
@@ -89,6 +104,29 @@ export function EditFrame({ block, index, count, children }: { block: Block; ind
           onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(index)); e.dataTransfer.effectAllowed = 'move'; }}>⠿</button>
         <button type="button" className={btn} aria-label="Move up" disabled={index === 0} onClick={(e) => { e.stopPropagation(); edit.move(index, index - 1); }}>↑</button>
         <button type="button" className={btn} aria-label="Move down" disabled={index === count - 1} onClick={(e) => { e.stopPropagation(); edit.move(index, index + 1); }}>↓</button>
+        <button type="button" className={btn} aria-label="Duplicate block" onClick={(e) => { e.stopPropagation(); edit.duplicate(block.id); }}>⧉</button>
+        <button type="button" className={btn} aria-label="Delete block" onClick={(e) => { e.stopPropagation(); edit.remove(block.id); }}>✕</button>
+      </div>
+      <BlockCtx.Provider value={{ id: block.id }}>{children}</BlockCtx.Provider>
+    </div>
+  );
+}
+
+/** Frame for a block inside a section column: selection, nudge up/down, duplicate, delete. */
+export function ChildFrame({ block, first, last, children }: { block: Block; first: boolean; last: boolean; children: ReactNode }) {
+  const edit = useEdit()!;
+  const selected = edit.selectedId === block.id;
+  const btn = 'grid h-7 w-7 place-items-center text-xs text-white hover:bg-ember disabled:opacity-30 disabled:hover:bg-transparent';
+  return (
+    <div
+      data-block={block.id}
+      className={`group/edit relative ${selected ? 'outline outline-2 -outline-offset-2 outline-ember' : 'hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-ember/60'}`}
+      onClick={(e) => { e.stopPropagation(); edit.select(block.id); }}
+    >
+      <div className={`absolute right-2 top-2 z-30 items-center bg-ink shadow-card ${selected ? 'flex' : 'hidden group-hover/edit:flex'}`} role="toolbar" aria-label={`${block.type} block`}>
+        <span className="px-2 text-[10px] font-semibold uppercase tracking-wider text-paper/70">{block.type}</span>
+        <button type="button" className={btn} aria-label="Move up" disabled={first} onClick={(e) => { e.stopPropagation(); edit.nudge(block.id, -1); }}>↑</button>
+        <button type="button" className={btn} aria-label="Move down" disabled={last} onClick={(e) => { e.stopPropagation(); edit.nudge(block.id, 1); }}>↓</button>
         <button type="button" className={btn} aria-label="Duplicate block" onClick={(e) => { e.stopPropagation(); edit.duplicate(block.id); }}>⧉</button>
         <button type="button" className={btn} aria-label="Delete block" onClick={(e) => { e.stopPropagation(); edit.remove(block.id); }}>✕</button>
       </div>

@@ -153,6 +153,59 @@ export const blockDefs: Record<string, BlockDef> = {
     ],
     defaults: () => ({ source: 'notices', limit: 10, eyebrow: '', heading: '', intro: '' }),
   },
+  section: {
+    label: 'Section (columns)', description: 'A container with 1 to 3 columns. Add other blocks inside each column.',
+    fields: [
+      { key: 'columns', label: 'Columns', type: 'select', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }, { value: '3', label: 'Three' }] },
+      { key: 'width', label: 'Width', type: 'select', options: [{ value: '', label: 'Standard' }, { value: 'narrow', label: 'Narrow' }, { value: 'full', label: 'Full width' }] },
+      { key: 'anchor', label: 'Anchor id (for #links)', type: 'text', help: 'Letters, numbers and dashes. A menu link to /page#id scrolls here.' },
+      ...head,
+    ],
+    defaults: () => ({ columns: '2', width: '', anchor: '', eyebrow: '', heading: '', intro: '' }),
+  },
+  savedSection: {
+    label: 'Reusable section', description: 'A section saved once and shared by many pages. Editing it updates them all.',
+    fields: [{ key: 'slug', label: 'Reusable section', type: 'ref', source: 'sections', valueKey: 'slug', labelKey: 'title' }],
+    defaults: () => ({ slug: '' }),
+  },
+  capabilities: {
+    label: 'Capabilities / equipment', description: 'Cards for capabilities, plant or equipment, each with an optional photo.',
+    fields: [...head, { key: 'items', label: 'Items', type: 'list', itemLabel: 'Capability', fields: [
+      { key: 'title', label: 'Title', type: 'text' }, { key: 'text', label: 'Text', type: 'textarea' }, { key: 'image', label: 'Photo', type: 'image' },
+    ] }],
+    defaults: () => ({ eyebrow: 'Capabilities', heading: 'What we can deliver', intro: '', items: [{ title: 'Capability', text: 'Describe it.', image: '' }] }),
+  },
+  safetyRecord: {
+    label: 'Safety record', description: 'Safety statement with figures. Only add figures you can substantiate.',
+    fields: [
+      { key: 'eyebrow', label: 'Small label', type: 'text' }, { key: 'heading', label: 'Heading', type: 'text' },
+      { key: 'statement', label: 'Statement', type: 'textarea' },
+      { key: 'items', label: 'Figures', type: 'list', itemLabel: 'Figure', fields: [
+        { key: 'value', label: 'Value', type: 'text' }, { key: 'label', label: 'Label', type: 'text' }, { key: 'note', label: 'Note (period, source)', type: 'text' },
+      ] },
+    ],
+    defaults: () => ({ eyebrow: 'Safety', heading: 'Health, safety and environment', statement: 'Describe the safety approach here.', items: [] }),
+  },
+  timeline: {
+    label: 'Timeline', description: 'Numbered milestones or steps down the page.',
+    fields: [...head, { key: 'items', label: 'Steps', type: 'list', itemLabel: 'Step', fields: [
+      { key: 'date', label: 'Date or phase (optional)', type: 'text' }, { key: 'title', label: 'Title', type: 'text' }, { key: 'text', label: 'Text', type: 'textarea' },
+    ] }],
+    defaults: () => ({ eyebrow: '', heading: 'Project timeline', intro: '', items: [{ date: '', title: 'Step one', text: 'Describe it.' }] }),
+  },
+  beforeAfter: {
+    label: 'Before / after slider', description: 'Two photographs compared with a draggable divider.',
+    fields: [...head, { key: 'before', label: 'Before image', type: 'image' }, { key: 'after', label: 'After image', type: 'image' },
+      { key: 'beforeLabel', label: 'Before label', type: 'text' }, { key: 'afterLabel', label: 'After label', type: 'text' }],
+    defaults: () => ({ eyebrow: '', heading: 'Before and after', intro: '', before: '', after: '', beforeLabel: 'Before', afterLabel: 'After' }),
+  },
+  downloads: {
+    label: 'Downloads', description: 'A list of documents (brochures, registrations, forms). Upload files in the Media library first.',
+    fields: [...head, { key: 'items', label: 'Documents', type: 'list', itemLabel: 'Document', fields: [
+      { key: 'label', label: 'Title', type: 'text' }, { key: 'description', label: 'Description', type: 'text' }, { key: 'url', label: 'File', type: 'file' },
+    ] }],
+    defaults: () => ({ eyebrow: '', heading: 'Downloads', intro: '', items: [] }),
+  },
   noticeTicker: {
     label: 'Notice strip', description: 'A slim bar of the latest or pinned notices.',
     fields: [
@@ -191,6 +244,9 @@ export const styleFields: Field[] = [
   { key: 'color', label: 'Text colour', type: 'color' },
   { key: 'paddingTop', label: 'Space above (px)', type: 'number' },
   { key: 'paddingBottom', label: 'Space below (px)', type: 'number' },
+  { key: 'showFrom', label: 'Show from (optional)', type: 'datetime' },
+  { key: 'showUntil', label: 'Hide after (optional)', type: 'datetime' },
+  { key: 'hideOn', label: 'Hide on devices', type: 'select', options: [{ value: '', label: 'Show everywhere' }, { value: 'mobile', label: 'Hide on mobile' }, { value: 'desktop', label: 'Hide on desktop' }] },
   { key: 'align', label: 'Text alignment', type: 'select', options: [{ value: '', label: 'Default' }, { value: 'left', label: 'Left' }, { value: 'center', label: 'Centre' }, { value: 'right', label: 'Right' }] },
 ];
 

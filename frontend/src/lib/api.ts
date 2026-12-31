@@ -44,7 +44,7 @@ function useGet<T>(key: unknown[], path: string, enabled = true) {
 export type Img = { url: string; alt?: string };
 export type Seo = { metaTitle?: string; metaDescription?: string; ogImage?: string; canonicalUrl?: string; noIndex?: boolean };
 export type Link = { label: string; url: string };
-export type Block = { id: string; type: string; props: Record<string, any>; style?: Record<string, any> };
+export type Block = { id: string; type: string; props: Record<string, any>; style?: Record<string, any>; parent?: string; col?: number };
 export type Page = { slug: string; title: string; blocks: Block[]; seo?: Seo };
 export type Service = {
   slug: string; title: string; icon?: string; summary?: string; heroImage?: string; intro: string[];

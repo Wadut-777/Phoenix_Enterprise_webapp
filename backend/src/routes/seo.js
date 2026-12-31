@@ -15,7 +15,7 @@ router.get('/sitemap.xml', async (_req, res, next) => {
   try {
     const site = (process.env.SITE_URL || `${_req.protocol}://${_req.get('host')}`).replace(/\/$/, '');
     const [pages, services, projects, industries, blogs, jobs, notices, tenders] = await Promise.all([
-      Page.find({ ...liveFilter(), 'seo.noIndex': { $ne: true } }).select('slug updatedAt').lean(),
+      Page.find({ ...liveFilter(), 'seo.noIndex': { $ne: true }, template: { $ne: 'section' } }).select('slug updatedAt').lean(),
       Service.find({ active: true }).select('slug updatedAt').lean(),
       Project.find(liveFilter()).select('slug updatedAt').lean(),
       Industry.find({ active: true }).select('slug updatedAt').lean(),

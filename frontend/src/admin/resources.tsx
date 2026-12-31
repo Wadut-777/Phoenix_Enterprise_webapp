@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { seoFields, type Field } from '../lib/blockDefs';
 import { Badge, fmtDate, stateTone } from './ui';
+import { TemplateButton } from './TemplateButton';
 
 export type Cfg = {
   endpoint: string;
@@ -18,6 +19,9 @@ export type Cfg = {
   filter?: { key: string; label: string; options: { value: string; label: string }[] };
   rowActions?: (i: any) => ReactNode;
   help?: string;
+  /** Fixed query parameters added to every list request. */
+  params?: Record<string, string>;
+  toolbar?: ReactNode;
 };
 
 const text = (key: string, label: string, extra: Partial<Field> = {}): Field => ({ key, label, type: 'text', ...extra });
@@ -39,6 +43,7 @@ export const resources: Record<string, Cfg> = {
     endpoint: 'pages', title: 'Pages', singular: 'page', perm: 'content', versioned: true, duplicable: true,
     help: 'Page content is edited visually. Use “Edit visually” to open the live editor.',
     defaults: { publishState: 'draft', showInNav: false },
+    toolbar: <TemplateButton />,
     fields: [text('title', 'Title'), slug, { key: 'showInNav', label: 'Show in navigation menu', type: 'bool' }, ...publish, seo],
     columns: [
       { label: 'Title', render: (i) => <strong>{i.title}</strong> },
@@ -48,6 +53,16 @@ export const resources: Record<string, Cfg> = {
     ],
     filter: { key: 'publishState', label: 'Status', options: [{ value: 'published', label: 'Published' }, { value: 'draft', label: 'Draft' }, { value: 'scheduled', label: 'Scheduled' }] },
     rowActions: (i) => <Link className="font-semibold text-ember" to={`${i.slug === 'home' ? '/' : `/${i.slug}`}?edit=1`}>Edit visually</Link>,
+  },
+  sections: {
+    endpoint: 'pages', title: 'Reusable sections', singular: 'section', perm: 'content', canCreate: false, params: { template: 'section' },
+    help: 'Sections saved from the visual editor (select a block, then “Save as reusable section”). Pages that use one always show its latest version. Open one visually to change it everywhere.',
+    fields: [text('title', 'Name')],
+    columns: [
+      { label: 'Name', render: (i) => <strong>{i.title}</strong> },
+      { label: 'Updated', render: (i) => fmtDate(i.updatedAt) },
+    ],
+    rowActions: (i) => <Link className="font-semibold text-ember" to={`/${i.slug}?edit=1`}>Edit visually</Link>,
   },
   services: {
     endpoint: 'services', title: 'Services', singular: 'service', perm: 'content', versioned: true, duplicable: true,

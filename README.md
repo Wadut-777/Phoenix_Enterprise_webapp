@@ -125,3 +125,11 @@ Run `backup.sh` nightly from cron, and copy `backups/` off the server.
 - Every listing page (services, projects, industries, careers, contact, FAQs, news, insights, notices, tenders) is now a CMS page made of a **Page header** block and a **Live list** block. Open any of them with `?edit=1` (or the Edit Website button). They are created automatically on first visit or by `npm run seed`.
 - The editor's "Add to this page" dialog offers **sections** (several blocks at once) as well as single blocks. New blocks: Page header, Live list, Notice strip.
 - Detail pages (a single service, project, notice and so on) are still edited through their admin forms.
+
+## Page builder: sections, reusable sections, templates, visibility
+
+- **Section (columns)** block: a container with 1–3 columns. Use “Add to column” inside it to place any other block. Sections hold blocks one level deep; their children move, duplicate and delete with them. It also has an optional anchor id for `/page#id` links.
+- **Reusable sections:** select a block in the editor and choose “Save as reusable section…”. Add it to other pages from “Add to this page”. It is linked, not copied: editing the original (Admin → Reusable sections → Edit visually) updates every page. Saved sections are stored as non-indexed pages with `template: 'section'`.
+- **Page templates:** Admin → Pages → “New from template” (service page, project showcase, landing page, capability statement, tenders & notices hub). Templates use placeholder wording only; they start as drafts.
+- **Visibility** (Style & layout tab): show from / hide after dates, and hide on mobile or desktop. Hidden blocks stay in the editor with an amber label.
+- **Construction blocks:** capabilities/equipment, safety record (figures are entered by you, nothing is pre-filled), timeline, before/after slider and downloads.
