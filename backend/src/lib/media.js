@@ -105,3 +105,13 @@ export async function removeMediaDir(mediaDir, dir) {
   if (!/^[0-9a-f-]{36}$/.test(String(dir))) return;
   await fs.rm(path.join(mediaDir, dir), { recursive: true, force: true });
 }
+
+/** Checks that an uploaded document's bytes match its extension (PDF, DOC, DOCX). Returns true or false. */
+export async function verifyDocumentFile(file) {
+  const fh = await fs.open(file.path, 'r');
+  try {
+    const buf = Buffer.alloc(8);
+    await fh.read(buf, 0, 8, 0);
+    return !!sniffDocument(buf, file.originalname);
+  } finally { await fh.close(); }
+}

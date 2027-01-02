@@ -101,6 +101,11 @@ export const Project = def(
       summary: String,
       description: [String],
       scope: [String],
+      // Optional case-study fields shown on the project page when filled in.
+      challenge: [String],
+      solution: [String],
+      outcome: [String],
+      facts: [{ label: String, value: String, _id: false }],
       coverImage: String,
       gallery: [image],
       beforeAfter: [{ before: String, after: String, caption: String, _id: false }],
@@ -317,12 +322,37 @@ export const CareerApplication = def(
     {
       job: { type: Schema.Types.ObjectId, ref: 'Job', index: true },
       jobTitle: String,
+      // Given to the applicant so they can check progress on the website.
+      reference: { type: String, unique: true, sparse: true, index: true },
+      talentPool: { type: Boolean, default: false, index: true },
       name: { type: String, required: true },
       email: { type: String, required: true },
       phone: String,
       coverNote: String,
       resume: { filename: String, originalName: String, mimeType: String, size: Number },
-      status: { type: String, enum: ['new', 'reviewed', 'shortlisted', 'rejected'], default: 'new', index: true },
+      status: { type: String, enum: ['new', 'reviewed', 'shortlisted', 'interview', 'selected', 'rejected'], default: 'new', index: true },
+      ip: String,
+    },
+    { timestamps: true },
+  ),
+);
+
+export const Vendor = def(
+  'Vendor',
+  new Schema(
+    {
+      reference: { type: String, unique: true, sparse: true, index: true },
+      company: { type: String, required: true, maxlength: 200 },
+      contactName: { type: String, required: true, maxlength: 120 },
+      email: { type: String, required: true, maxlength: 200 },
+      phone: { type: String, maxlength: 40 },
+      address: { type: String, maxlength: 500 },
+      registrationNo: { type: String, maxlength: 100 },
+      categories: { type: [String], default: [] },
+      experience: { type: String, maxlength: 3000 },
+      documents: [{ label: String, filename: String, originalName: String, mimeType: String, size: Number, _id: false }],
+      status: { type: String, enum: ['new', 'under_review', 'approved', 'rejected'], default: 'new', index: true },
+      notes: { type: String, maxlength: 2000 },
       ip: String,
     },
     { timestamps: true },

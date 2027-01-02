@@ -14,5 +14,6 @@ export const SYSTEM_PAGES = {
   news: { title: 'News & Updates', blocks: [header('Latest', 'News & Updates', ''), listing('news')] },
   insights: { title: 'Insights', blocks: [header('Blog', 'Insights', ''), listing('insights')] },
   notices: { title: 'Notices', blocks: [header('Announcements', 'Notices', 'Official notices and announcements from Phoenix Enterprise.'), listing('notices')] },
+  'vendor-registration': { title: 'Vendor Registration', blocks: [header('Procurement', 'Vendor registration', 'Register your company to be considered for future supply and subcontract opportunities.'), { id: 'vr', type: 'vendorRegistration', props: { eyebrow: '', heading: '', intro: '' } }] },
   tenders: { title: 'Tenders', blocks: [header('Procurement', 'Tenders', 'Current and past tender invitations. Download tender documents and check closing dates here.'), listing('tenders')] },
 };

@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
 import {
-  Page, Service, ProjectCategory, Project, Industry, Blog, Testimonial, Client, Faq, Job, Menu, Notice, Tender, Subscriber,
+  Page, Service, ProjectCategory, Project, Industry, Blog, Testimonial, Client, Faq, Job, Menu, Notice, Tender, Subscriber, Vendor,
   Enquiry, CareerApplication, WebsiteSettings, User, ContentRevision, ActivityLog, Media, liveFilter,
 } from '../models/index.js';
 import { authenticate, csrfCheck, requirePerm } from '../middleware/auth.js';
@@ -166,6 +166,7 @@ router.get('/dashboard', wrap(async (req, res) => {
   }
   if (can(role, 'projects')) jobs.push(Project.countDocuments().then((n) => (out.projects = n)));
   if (can(role, 'enquiries')) jobs.push(Enquiry.countDocuments({ status: 'new' }).then((n) => (out.newEnquiries = n)));
+  if (can(role, 'enquiries')) jobs.push(Vendor.countDocuments({ status: 'new' }).then((n) => (out.newVendors = n)));
   if (can(role, 'careers')) jobs.push(CareerApplication.countDocuments({ status: 'new' }).then((n) => (out.newApplications = n)));
   if (can(role, 'logs')) jobs.push(ActivityLog.find().sort({ createdAt: -1 }).limit(10).lean().then((l) => (out.recentActivity = l)));
   const recent = [];
@@ -455,7 +456,9 @@ function listHandler(M, searchFields, statuses) {
 }
 
 const ENQ_STATUS = ['new', 'read', 'replied', 'closed'];
-const APP_STATUS = ['new', 'reviewed', 'shortlisted', 'rejected'];
+const APP_STATUS = ['new', 'reviewed', 'shortlisted', 'interview', 'selected', 'rejected'];
+const VENDOR_STATUS = ['new', 'under_review', 'approved', 'rejected'];
+const vendorDir = path.resolve(UPLOAD_ROOT, 'vendors');
 
 router.get('/enquiries', requirePerm('enquiries'), listHandler(Enquiry, ['name', 'email', 'company', 'message'], ENQ_STATUS));
 router.get('/enquiries/export.csv', requirePerm('enquiries'), wrap(async (_req, res) => {
@@ -478,7 +481,37 @@ router.delete('/enquiries/:id', requirePerm('enquiries'), wrap(async (req, res) 
   res.json({ ok: true });
 }));
 
-router.get('/applications', requirePerm('careers'), listHandler(CareerApplication, ['name', 'email', 'jobTitle'], APP_STATUS));
+router.get('/applications', requirePerm('careers'), listHandler(CareerApplication, ['name', 'email', 'jobTitle', 'reference'], APP_STATUS));
+
+router.get('/vendors', requirePerm('enquiries'), listHandler(Vendor, ['company', 'contactName', 'email', 'reference', 'registrationNo'], VENDOR_STATUS));
+router.patch('/vendors/:id', requirePerm('enquiries'), wrap(async (req, res) => {
+  if (!validId(req.params.id)) return res.status(400).json({ error: 'Invalid request.' });
+  const set = {};
+  if (req.body?.status !== undefined) {
+    if (!VENDOR_STATUS.includes(req.body.status)) return res.status(400).json({ error: 'Invalid status.' });
+    set.status = req.body.status;
+  }
+  if (typeof req.body?.notes === 'string') set.notes = req.body.notes.slice(0, 2000);
+  const doc = await Vendor.findByIdAndUpdate(req.params.id, { $set: set }, { new: true }).lean();
+  if (!doc) return res.status(404).json({ error: 'Not found' });
+  res.json(doc);
+}));
+router.get('/vendors/:id/documents/:index', requirePerm('enquiries'), wrap(async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  const v = await Vendor.findById(req.params.id).lean();
+  const d = v?.documents?.[Number(req.params.index)];
+  if (!d?.filename) return res.status(404).json({ error: 'Not found' });
+  const name = String(d.originalName || 'document').replace(/[^\w.\- ]/g, '_');
+  res.download(path.join(vendorDir, path.basename(d.filename)), name, (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'File not found' }); });
+}));
+router.delete('/vendors/:id', requirePerm('enquiries'), wrap(async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  const doc = await Vendor.findByIdAndDelete(req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Not found' });
+  await Promise.all((doc.documents || []).map((d) => fs.unlink(path.join(vendorDir, path.basename(d.filename))).catch(() => {})));
+  await log(req, 'delete', 'vendors', doc._id, `Deleted vendor registration from ${doc.company}`);
+  res.json({ ok: true });
+}));
 router.patch('/applications/:id', requirePerm('careers'), wrap(async (req, res) => {
   if (!validId(req.params.id) || !APP_STATUS.includes(req.body?.status)) return res.status(400).json({ error: 'Invalid request.' });
   const doc = await CareerApplication.findByIdAndUpdate(req.params.id, { $set: { status: req.body.status } }, { new: true }).lean();

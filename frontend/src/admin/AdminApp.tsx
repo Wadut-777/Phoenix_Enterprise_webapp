@@ -6,7 +6,7 @@ import { MediaPage, MediaPickerProvider } from './MediaLibrary';
 import { ResourceManager } from './ResourceManager';
 import { resources } from './resources';
 import Login from './Login';
-import { ActivityPage, Applications, BackupsPage, Dashboard, Enquiries, SeoPage, SettingsPage } from './pages';
+import { ActivityPage, Applications, BackupsPage, Dashboard, Enquiries, SeoPage, SettingsPage, Vendors } from './pages';
 
 const nav: { to: string; label: string; perm: string; group: string }[] = [
   { to: '/admin', label: 'Overview', perm: '', group: 'Website' },
@@ -28,6 +28,7 @@ const nav: { to: string; label: string; perm: string; group: string }[] = [
   { to: '/admin/media', label: 'Media library', perm: 'media', group: 'Content' },
   { to: '/admin/enquiries', label: 'Enquiries', perm: 'enquiries', group: 'Inbox' },
   { to: '/admin/subscribers', label: 'Email subscribers', perm: 'enquiries', group: 'Inbox' },
+  { to: '/admin/vendors', label: 'Vendor registrations', perm: 'enquiries', group: 'Inbox' },
   { to: '/admin/jobs', label: 'Job openings', perm: 'careers', group: 'Inbox' },
   { to: '/admin/applications', label: 'Applications', perm: 'careers', group: 'Inbox' },
   { to: '/admin/users', label: 'Users & roles', perm: 'users', group: 'System' },
@@ -102,6 +103,7 @@ export default function AdminApp() {
             {res('blogs', 'blog')}{res('notices')}{res('subscribers')}{res('tenders')}{res('testimonials')}{res('clients')}{res('faqs')}{res('jobs')}{res('menus')}{res('users')}
             <Route path="media" element={<Guard perm="media"><MediaPage /></Guard>} />
             <Route path="enquiries" element={<Guard perm="enquiries"><Enquiries /></Guard>} />
+            <Route path="vendors" element={<Guard perm="enquiries"><Vendors /></Guard>} />
             <Route path="applications" element={<Guard perm="careers"><Applications /></Guard>} />
             <Route path="settings" element={<Guard perm="settings"><SettingsPage /></Guard>} />
             <Route path="seo" element={<Guard perm="content"><SeoPage /></Guard>} />

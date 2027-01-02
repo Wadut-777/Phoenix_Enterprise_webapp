@@ -923,6 +923,59 @@ function ProjectMap({ p, style }: { p: P; style?: P }) {
   );
 }
 
+/* ---------------- vendor registration ---------------- */
+function VendorRegistration({ p, style }: { p: P; style?: P }) {
+  const [state, setState] = useState<{ kind: 'idle' | 'sending' | 'done' | 'error'; message?: string; reference?: string; fields?: Record<string, string[]> }>({ kind: 'idle' });
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const files = fd.getAll('documents').filter((f): f is File => f instanceof File && f.size > 0);
+    if (files.some((f) => f.size > 5 * 1024 * 1024)) return setState({ kind: 'error', message: 'Each document must be 5 MB or smaller.' });
+    if (files.length > 5) return setState({ kind: 'error', message: 'Attach at most 5 documents.' });
+    setState({ kind: 'sending' });
+    try {
+      const r = await apiFetch<{ reference?: string }>('/vendors/register', { method: 'POST', body: fd });
+      form.reset();
+      setState({ kind: 'done', reference: r.reference });
+    } catch (err: any) { setState({ kind: 'error', message: err?.message, fields: err?.fields }); }
+  }
+  const f = state.fields;
+  const err = (k: string) => f?.[k] && <p className="mt-1 text-xs text-red-700">{f[k][0]}</p>;
+  return (
+    <Wrap style={style} className="section">
+      <div className="container-site max-w-3xl">
+        <Head p={p} />
+        {state.kind === 'done' ? (
+          <div role="status" className="border border-ember bg-white p-8">
+            <p className="font-display text-2xl font-bold">Registration received.</p>
+            <p className="mt-2 text-graphite/80">Our procurement team will review your details and documents.</p>
+            {state.reference && <p className="mt-4 text-sm">Reference: <strong className="font-mono">{state.reference}</strong></p>}
+          </div>
+        ) : (
+          <form onSubmit={onSubmit} noValidate className="grid gap-5 border border-stone bg-white p-6 sm:grid-cols-2 sm:p-10">
+            <div className="absolute -left-[9999px]" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="vr-co">Company name *</label><input id="vr-co" name="company" required className="field" autoComplete="organization" />{err('company')}</div>
+            <div><label className="label" htmlFor="vr-name">Contact person *</label><input id="vr-name" name="contactName" required className="field" autoComplete="name" />{err('contactName')}</div>
+            <div><label className="label" htmlFor="vr-email">Email *</label><input id="vr-email" type="email" name="email" required className="field" autoComplete="email" />{err('email')}</div>
+            <div><label className="label" htmlFor="vr-phone">Phone</label><input id="vr-phone" name="phone" className="field" autoComplete="tel" /></div>
+            <div><label className="label" htmlFor="vr-reg">Registration / tax number</label><input id="vr-reg" name="registrationNo" className="field" /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="vr-addr">Address</label><textarea id="vr-addr" name="address" rows={2} className="field" autoComplete="street-address" /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="vr-cat">What do you supply or do? (comma separated)</label><input id="vr-cat" name="categories" className="field" placeholder="e.g. Steel, Electrical works, Plant hire" /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="vr-exp">Relevant experience</label><textarea id="vr-exp" name="experience" rows={4} className="field" /></div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="vr-docs">Supporting documents (PDF, DOC or DOCX, up to 5 files, 5 MB each)</label>
+              <input id="vr-docs" type="file" name="documents" multiple accept=".pdf,.doc,.docx" className="field file:mr-4 file:border-0 file:bg-ink file:px-4 file:py-2 file:text-sm file:text-paper" />
+            </div>
+            {state.kind === 'error' && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{state.message}</p>}
+            <div className="sm:col-span-2"><button type="submit" disabled={state.kind === 'sending'} className="btn-primary disabled:opacity-60">{state.kind === 'sending' ? 'Submitting…' : 'Submit registration'}</button></div>
+          </form>
+        )}
+      </div>
+    </Wrap>
+  );
+}
+
 /* ---------------- tender calendar ---------------- */
 function TenderCalendar({ p, style }: { p: P; style?: P }) {
   const { data, isLoading, error, refetch } = useTenders({ limit: 100 });
@@ -1078,6 +1131,7 @@ const registry: Record<string, (a: { p: P; style?: P; id?: string }) => JSX.Elem
   projectMap: ProjectMap,
   tenderCalendar: TenderCalendar,
   subscribe: Subscribe,
+  vendorRegistration: VendorRegistration,
 };
 
 export function BlockRenderer({ blocks }: { blocks: Block[] }) {

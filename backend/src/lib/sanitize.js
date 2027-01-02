@@ -5,7 +5,7 @@ export const BLOCK_TYPES = [
   'featureList', 'industries', 'process', 'stats', 'clients', 'testimonials', 'people', 'faq', 'video',
   'cta', 'contactForm', 'html', 'pageHeader', 'listing', 'noticeTicker',
   'section', 'savedSection', 'capabilities', 'safetyRecord', 'timeline', 'beforeAfter', 'downloads',
-  'certifications', 'gallery', 'projectFacts', 'quoteWizard', 'projectMap', 'tenderCalendar', 'subscribe',
+  'certifications', 'gallery', 'projectFacts', 'quoteWizard', 'projectMap', 'tenderCalendar', 'subscribe', 'vendorRegistration',
 ];
 
 const BAD_URL = /^\s*(javascript|vbscript|data):/i;

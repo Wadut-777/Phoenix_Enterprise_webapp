@@ -15,7 +15,7 @@ export function Dashboard() {
   const { data, isLoading, error } = useQuery({ queryKey: ['dashboard'], queryFn: () => adminApi<any>('/admin/dashboard') });
   const cards: [string, string, string][] = data ? ([
     ['publishedPages', 'Published pages', '/admin/pages'], ['draftPages', 'Draft pages', '/admin/pages'], ['projects', 'Projects', '/admin/projects'],
-    ['activeServices', 'Active services', '/admin/services'], ['awaitingApproval', 'Awaiting approval', '/admin/notices'], ['openTenders', 'Open tenders', '/admin/tenders'], ['liveNotices', 'Live notices', '/admin/notices'], ['newEnquiries', 'New enquiries', '/admin/enquiries'], ['newApplications', 'Career applications (new)', '/admin/applications'],
+    ['activeServices', 'Active services', '/admin/services'], ['awaitingApproval', 'Awaiting approval', '/admin/notices'], ['openTenders', 'Open tenders', '/admin/tenders'], ['liveNotices', 'Live notices', '/admin/notices'], ['newEnquiries', 'New enquiries', '/admin/enquiries'], ['newVendors', 'New vendor registrations', '/admin/vendors'], ['newApplications', 'Career applications (new)', '/admin/applications'],
   ] as [string, string, string][]).filter(([k]) => data[k] !== undefined) : [];
   return (
     <>
@@ -66,14 +66,14 @@ export function Dashboard() {
 }
 
 /* ---------------- enquiries / applications ---------------- */
-function InboxPage({ kind }: { kind: 'enquiries' | 'applications' }) {
+function InboxPage({ kind }: { kind: 'enquiries' | 'applications' | 'vendors' }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
-  const statuses = kind === 'enquiries' ? ['new', 'read', 'replied', 'closed'] : ['new', 'reviewed', 'shortlisted', 'rejected'];
+  const statuses = kind === 'enquiries' ? ['new', 'read', 'replied', 'closed'] : kind === 'vendors' ? ['new', 'under_review', 'approved', 'rejected'] : ['new', 'reviewed', 'shortlisted', 'interview', 'selected', 'rejected'];
   const params = new URLSearchParams({ page: String(page) });
   if (q) params.set('q', q);
   if (status) params.set('status', status);
@@ -90,7 +90,7 @@ function InboxPage({ kind }: { kind: 'enquiries' | 'applications' }) {
   });
   return (
     <>
-      <PageTitle title={kind === 'enquiries' ? 'Contact enquiries' : 'Career applications'}>
+      <PageTitle title={kind === 'enquiries' ? 'Contact enquiries' : kind === 'vendors' ? 'Vendor registrations' : 'Career applications'}>
         {kind === 'enquiries' && <button className="btn-dark !py-2.5" onClick={() => download('/admin/enquiries/export.csv', 'enquiries.csv').catch(() => toast('Export failed.', 'err'))}>Export CSV</button>}
       </PageTitle>
       <div className="mb-5 flex flex-wrap gap-3">
@@ -106,9 +106,9 @@ function InboxPage({ kind }: { kind: 'enquiries' | 'applications' }) {
         {list.data?.items.map((i) => (
           <article key={i._id} className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button className="text-left" onClick={() => { setOpen(open === i._id ? null : i._id); if (i.status === 'new') setSt.mutate({ id: i._id, s: kind === 'enquiries' ? 'read' : 'reviewed' }); }} aria-expanded={open === i._id}>
-                <p className="font-semibold">{i.name} {i.status === 'new' && <Badge tone="amber">New</Badge>}</p>
-                <p className="text-xs text-concrete">{kind === 'enquiries' ? (i.service || 'General enquiry') : i.jobTitle} · {fmtDate(i.createdAt)}</p>
+              <button className="text-left" onClick={() => { setOpen(open === i._id ? null : i._id); if (i.status === 'new') setSt.mutate({ id: i._id, s: kind === 'enquiries' ? 'read' : kind === 'vendors' ? 'under_review' : 'reviewed' }); }} aria-expanded={open === i._id}>
+                <p className="font-semibold">{i.name || i.contactName} {i.status === 'new' && <Badge tone="amber">New</Badge>}</p>
+                <p className="text-xs text-concrete">{kind === 'enquiries' ? (i.service || 'General enquiry') : kind === 'vendors' ? i.company : i.jobTitle}{i.reference ? ` · ${i.reference}` : ''}{i.talentPool ? ' · Talent pool' : ''} · {fmtDate(i.createdAt)}</p>
               </button>
               <div className="flex items-center gap-3">
                 <select className="field !w-auto !py-1.5" aria-label="Status" value={i.status} onChange={(e) => setSt.mutate({ id: i._id, s: e.target.value })}>{statuses.map((s) => <option key={s}>{s}</option>)}</select>
@@ -118,7 +118,17 @@ function InboxPage({ kind }: { kind: 'enquiries' | 'applications' }) {
             {open === i._id && (
               <div className="mt-4 space-y-2 border-t border-stone pt-4 text-sm">
                 <p><a className="text-ember" href={`mailto:${i.email}`}>{i.email}</a>{i.phone && <> · <a className="text-ember" href={`tel:${i.phone}`}>{i.phone}</a></>}{i.company && <> · {i.company}</>}</p>
-                {kind === 'enquiries' ? <p className="whitespace-pre-wrap">{i.message}</p> : (
+                {kind === 'vendors' ? (
+                  <>
+                    {i.address && <p className="whitespace-pre-wrap">{i.address}</p>}
+                    {i.registrationNo && <p>Registration: {i.registrationNo}</p>}
+                    {!!i.categories?.length && <p>Supplies: {i.categories.join(', ')}</p>}
+                    {i.experience && <p className="whitespace-pre-wrap">{i.experience}</p>}
+                    <div className="flex flex-wrap gap-2">
+                      {(i.documents || []).map((d: any, n: number) => <button key={n} className="btn-dark !py-2" onClick={() => download(`/admin/vendors/${i._id}/documents/${n}`, d.originalName || 'document').catch(() => toast('Download failed.', 'err'))}>{d.originalName || `Document ${n + 1}`}</button>)}
+                    </div>
+                  </>
+                ) : kind === 'enquiries' ? <p className="whitespace-pre-wrap">{i.message}</p> : (
                   <>
                     {i.coverNote && <p className="whitespace-pre-wrap">{i.coverNote}</p>}
                     {i.resume?.filename && <button className="btn-dark !py-2" onClick={() => download(`/admin/applications/${i._id}/resume`, i.resume.originalName || 'resume').catch(() => toast('Download failed.', 'err'))}>Download resume</button>}
@@ -135,6 +145,7 @@ function InboxPage({ kind }: { kind: 'enquiries' | 'applications' }) {
 }
 export const Enquiries = () => <InboxPage kind="enquiries" />;
 export const Applications = () => <InboxPage kind="applications" />;
+export const Vendors = () => <InboxPage kind="vendors" />;
 
 /* ---------------- website settings ---------------- */
 const t = (key: string, label: string, extra: Partial<Field> = {}): Field => ({ key, label, type: 'text', ...extra });

@@ -28,12 +28,55 @@ export function JobsList() {
           )}
         </div>
       </section>
+      <section className="section bg-white">
+        <div className="container-site grid max-w-5xl gap-12 lg:grid-cols-2">
+          <div>
+            <h2 className="font-display text-2xl font-bold">Join our talent pool</h2>
+            <p className="mb-6 mt-2 text-graphite/75">Not seeing the right role? Send your resume and we will consider you for future openings.</p>
+            <ApplyForm jobSlug="" />
+          </div>
+          <div>
+            <h2 className="font-display text-2xl font-bold">Check your application</h2>
+            <p className="mb-6 mt-2 text-graphite/75">Enter the reference you received when you applied, and the email you used.</p>
+            <StatusCheck />
+          </div>
+        </div>
+      </section>
     </>
   );
 }
 
-function ApplyForm({ jobSlug }: { jobSlug: string }) {
-  const [state, setState] = useState<{ kind: 'idle' | 'sending' | 'done' | 'error'; message?: string; fields?: Record<string, string[]> }>({ kind: 'idle' });
+function StatusCheck() {
+  const [reference, setReference] = useState('');
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState<{ kind: 'idle' | 'loading' | 'error' | 'found'; message?: string; status?: string; jobTitle?: string; updatedAt?: string }>({ kind: 'idle' });
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setState({ kind: 'loading' });
+    try {
+      const r = await api<{ status: string; jobTitle: string; updatedAt: string }>('/careers/status', { method: 'POST', body: JSON.stringify({ reference, email }) });
+      setState({ kind: 'found', ...r });
+    } catch (err) { setState({ kind: 'error', message: (err as ApiError).message }); }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div><label className="label" htmlFor="st-ref">Reference *</label><input id="st-ref" required className="field font-mono uppercase" placeholder="PE-XXXXXXXXXX" value={reference} onChange={(e) => setReference(e.target.value)} /></div>
+      <div><label className="label" htmlFor="st-email">Email *</label><input id="st-email" type="email" required autoComplete="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+      <button className="btn-dark disabled:opacity-60" disabled={state.kind === 'loading'}>{state.kind === 'loading' ? 'Checking…' : 'Check status'}</button>
+      {state.kind === 'error' && <p role="alert" className="text-sm text-red-700">{state.message}</p>}
+      {state.kind === 'found' && (
+        <div role="status" className="border border-ember bg-paper p-5">
+          <p className="text-xs uppercase tracking-wider text-concrete">{state.jobTitle}</p>
+          <p className="font-display text-xl font-bold">{state.status}</p>
+          <p className="mt-1 text-xs text-concrete">Last updated {new Date(state.updatedAt!).toLocaleDateString()}</p>
+        </div>
+      )}
+    </form>
+  );
+}
+
+export function ApplyForm({ jobSlug }: { jobSlug: string }) {
+  const [state, setState] = useState<{ kind: 'idle' | 'sending' | 'done' | 'error'; reference?: string; message?: string; fields?: Record<string, string[]> }>({ kind: 'idle' });
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -45,9 +88,9 @@ function ApplyForm({ jobSlug }: { jobSlug: string }) {
     if (file.size > 5 * 1024 * 1024) return setState({ kind: 'error', message: 'Resume must be 5 MB or smaller.' });
     setState({ kind: 'sending' });
     try {
-      await api('/careers/apply', { method: 'POST', body: fd });
+      const r = await api<{ reference?: string }>('/careers/apply', { method: 'POST', body: fd });
       form.reset();
-      setState({ kind: 'done' });
+      setState({ kind: 'done', reference: r.reference });
     } catch (err) {
       const a = err as ApiError;
       setState({ kind: 'error', message: a.message, fields: a.fields });
@@ -55,7 +98,7 @@ function ApplyForm({ jobSlug }: { jobSlug: string }) {
   }
 
   if (state.kind === 'done') {
-    return <div role="status" className="border border-ember bg-white p-8"><p className="font-display text-2xl font-bold">Application received.</p><p className="mt-2 text-graphite/80">Thank you for applying. We will be in touch if your profile matches.</p></div>;
+    return <div role="status" className="border border-ember bg-white p-8"><p className="font-display text-2xl font-bold">Application received.</p><p className="mt-2 text-graphite/80">Thank you for applying. We will be in touch if your profile matches.</p>{state.reference && <p className="mt-4 text-sm">Your reference: <strong className="font-mono">{state.reference}</strong>. Keep it, with your email address, to check progress on our Careers page.</p>}</div>;
   }
   const f = state.fields;
   return (

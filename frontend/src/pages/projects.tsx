@@ -92,6 +92,7 @@ export function ProjectDetail() {
     ['Client', p.client && p.client !== 'To be updated' ? p.client : undefined],
     ['Location', p.location && p.location !== 'To be updated' ? p.location : undefined],
     ['Status', p.projectStatus],
+    ...((p.facts || []).map((f) => [f.label, f.value] as [string, string | undefined])),
     ['Completed', p.completionDate ? new Date(p.completionDate).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : undefined],
   ];
 
@@ -104,6 +105,9 @@ export function ProjectDetail() {
           <div className="lg:col-span-8">
             {p.isPlaceholder && <p className="mb-8 border-l-2 border-ember bg-stone px-5 py-3 text-sm">Sample project. Replace this entry with real project details from the CMS.</p>}
             <RichText lines={p.description} />
+            {([['The challenge', p.challenge], ['Our solution', p.solution], ['The outcome', p.outcome]] as [string, string[] | undefined][]).filter(([, l]) => l?.length).map(([h, l]) => (
+              <div key={h} className="mt-12"><h2 className="font-display text-3xl font-bold">{h}</h2><div className="mt-4"><RichText lines={l!} /></div></div>
+            ))}
             {!!p.scope.length && (
               <>
                 <h2 className="mt-12 font-display text-3xl font-bold">Project scope</h2>

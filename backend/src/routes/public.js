@@ -7,9 +7,10 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   Page, Service, Project, ProjectCategory, Industry, Blog, Testimonial, Client, Faq, Job,
-  Enquiry, CareerApplication, WebsiteSettings, Menu, Notice, Tender, Subscriber, liveFilter,
+  Enquiry, CareerApplication, WebsiteSettings, Menu, Notice, Tender, Subscriber, Vendor, liveFilter,
 } from '../models/index.js';
 import { SYSTEM_PAGES } from '../seed/systemPages.js';
+import { verifyDocumentFile } from '../lib/media.js';
 import { mailEnabled } from '../lib/mail.js';
 import { newToken, sendConfirmation } from '../lib/alerts.js';
 
@@ -300,6 +301,8 @@ const applySchema = z.object({
   website: z.string().optional().default(''),
 });
 
+const newRef = (prefix) => `${prefix}-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+
 router.post('/careers/apply', formLimiter, upload.single('resume'), wrap(async (req, res) => {
   const discard = () => req.file && fs.unlink(req.file.path, () => {});
   const parsed = applySchema.safeParse(req.body);
@@ -309,10 +312,14 @@ router.post('/careers/apply', formLimiter, upload.single('resume'), wrap(async (
   }
   if (!req.file) return res.status(400).json({ error: 'Please attach your resume.' });
   if (parsed.data.website) { discard(); return res.status(201).json({ ok: true }); }
+  if (!(await verifyDocumentFile(req.file))) { discard(); return res.status(400).json({ error: 'The resume file is not a valid PDF, DOC or DOCX.' }); }
   const job = parsed.data.jobSlug ? await Job.findOne({ slug: slugParam(parsed.data.jobSlug) }).lean() : null;
+  const reference = newRef('PE');
   await CareerApplication.create({
     job: job?._id,
-    jobTitle: job?.title || 'General application',
+    jobTitle: job?.title || 'Talent pool (general application)',
+    talentPool: !job,
+    reference,
     name: parsed.data.name,
     email: parsed.data.email,
     phone: parsed.data.phone,
@@ -325,7 +332,70 @@ router.post('/careers/apply', formLimiter, upload.single('resume'), wrap(async (
     },
     ip: req.ip,
   });
-  res.status(201).json({ ok: true });
+  res.status(201).json({ ok: true, reference });
+}));
+
+// Applicants check progress with the reference they were given plus their email. Only a friendly status is returned.
+const STATUS_LABEL = {
+  new: 'Received', reviewed: 'Under review', shortlisted: 'Shortlisted', interview: 'Interview stage', selected: 'Selected', rejected: 'Not progressing',
+};
+router.post('/careers/status', formLimiter, wrap(async (req, res) => {
+  const ref = String(req.body?.reference || '').trim().toUpperCase().slice(0, 30);
+  const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 200);
+  const found = ref ? await CareerApplication.findOne({ reference: ref }).select('status jobTitle email createdAt updatedAt').lean() : null;
+  const app = found && found.email.trim().toLowerCase() === email ? found : null;
+  if (!app) return res.status(404).json({ error: 'No application matches that reference and email.' });
+  res.json({ status: STATUS_LABEL[app.status] || 'Received', jobTitle: app.jobTitle, receivedAt: app.createdAt, updatedAt: app.updatedAt });
+}));
+
+// ---- Vendor registration -----------------------------------------------------
+const vendorDir = path.join(process.env.UPLOAD_DIR || './uploads', 'vendors');
+fs.mkdirSync(vendorDir, { recursive: true });
+const vendorUpload = multer({
+  storage: multer.diskStorage({
+    destination: vendorDir,
+    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: 5 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(allowedResume[ext]?.includes(file.mimetype) ? null : new Error('Documents must be PDF, DOC or DOCX files.'), true);
+  },
+});
+
+const vendorSchema = z.object({
+  company: clean(200).min(2),
+  contactName: clean(120).min(2),
+  email: clean(200).email(),
+  phone: clean(40).optional().default(''),
+  address: clean(500).optional().default(''),
+  registrationNo: clean(100).optional().default(''),
+  categories: clean(500).optional().default(''), // comma separated
+  experience: clean(3000).optional().default(''),
+  website: z.string().optional().default(''),
+});
+
+router.post('/vendors/register', formLimiter, vendorUpload.array('documents', 5), wrap(async (req, res) => {
+  const files = req.files || [];
+  const discard = () => files.forEach((f) => fs.unlink(f.path, () => {}));
+  const parsed = vendorSchema.safeParse(req.body);
+  if (!parsed.success) {
+    discard();
+    return res.status(400).json({ error: 'Please check the highlighted fields.', fields: parsed.error.flatten().fieldErrors });
+  }
+  if (parsed.data.website) { discard(); return res.status(201).json({ ok: true }); }
+  for (const f of files) {
+    if (!(await verifyDocumentFile(f))) { discard(); return res.status(400).json({ error: `"${f.originalname.slice(0, 60)}" is not a valid PDF, DOC or DOCX file.` }); }
+  }
+  const { website, categories, ...rest } = parsed.data;
+  const reference = newRef('VR');
+  await Vendor.create({
+    ...rest, reference,
+    categories: categories.split(',').map((c) => c.trim()).filter(Boolean).slice(0, 15),
+    documents: files.map((f) => ({ label: f.originalname.slice(0, 120), filename: f.filename, originalName: f.originalname.slice(0, 200), mimeType: f.mimetype, size: f.size })),
+    ip: req.ip,
+  });
+  res.status(201).json({ ok: true, reference });
 }));
 
 export default router;

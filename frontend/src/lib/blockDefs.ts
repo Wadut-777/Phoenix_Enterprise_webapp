@@ -245,6 +245,11 @@ export const blockDefs: Record<string, BlockDef> = {
     fields: head,
     defaults: () => ({ eyebrow: 'Procurement', heading: 'Tender calendar', intro: '' }),
   },
+  vendorRegistration: {
+    label: 'Vendor registration form', description: 'Suppliers and contractors register and upload documents. Goes to Admin → Vendors.',
+    fields: head,
+    defaults: () => ({ eyebrow: 'Procurement', heading: 'Vendor registration', intro: 'Register your company to be considered for future supply and subcontract opportunities.' }),
+  },
   subscribe: {
     label: 'Email alerts sign-up', description: 'Visitors subscribe to notice and tender alerts (they confirm by email).',
     fields: [{ key: 'heading', label: 'Heading', type: 'text' }, { key: 'notices', label: 'Offer notice alerts', type: 'bool' }, { key: 'tenders', label: 'Offer tender alerts', type: 'bool' }],
