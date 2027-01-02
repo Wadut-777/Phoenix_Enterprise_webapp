@@ -350,6 +350,7 @@ function Editor({ slug }: { slug: string }) {
         <span className="mx-1 h-5 w-px bg-white/20" />
         <button className={btn} onClick={undo} disabled={!hist.current.past.length || mode !== 'edit'} title="Undo (Ctrl+Z)">Undo</button>
         <button className={btn} onClick={redo} disabled={!hist.current.future.length || mode !== 'edit'} title="Redo (Ctrl+Y)">Redo</button>
+        {mode === 'edit' && <button className="bg-ember px-3 py-2 font-semibold hover:bg-ember-dark" onClick={() => setAdding({ index: toGroups(blocksRef.current).length })}>+ Add block</button>}
         {mode === 'edit' && !panel && <button className={btn} onClick={() => setPanel(true)}>Panel</button>}
         <span className={`ml-auto whitespace-nowrap px-3 ${status === 'error' ? 'text-red-300' : 'text-paper/60'}`} aria-live="polite">{label}</span>
         <button className={btn} onClick={save} disabled={status === 'saved' || status === 'saving'}>Save draft</button>

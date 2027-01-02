@@ -157,3 +157,11 @@ Run `backup.sh` nightly from cron, and copy `backups/` off the server.
 - **Case studies:** projects have optional Challenge, Solution, Outcome and extra facts fields; they appear on the project page when filled in.
 - **Crawler pages:** search and link-preview bots get server-rendered titles, descriptions, Open Graph tags, JSON-LD and page text from `/prerender/...`. The bundled nginx does this automatically (bots only, page URLs only). If you use a host nginx in front of the containers, add the same `map` and `location /__prerender/` pieces from `nginx/templates/default.conf.template`, pointing at the backend port.
 - **CI and deployment:** `.github/workflows/ci.yml` checks the backend, type-checks and builds the frontend. `.github/workflows/deploy.yml` deploys over SSH by running `scripts/deploy.sh` on the server (backup, pull, rebuild, health check, automatic rollback). Set these repository secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_PATH`. Automatic deploys on every push need the repository variable `DEPLOY_ON_PUSH=true`; otherwise use Actions → Deploy → Run workflow.
+
+## News articles
+
+Each post supports a **Featured** tick (shown large at the top of the list), cover alt text and caption, photos inside the article (add them under "Photos inside the article", then put `[[image 1]]`, `[[image 2]]` … on their own line in the content), an end-of-article photo gallery with a viewer, tags, related stories (matched by tag) and WhatsApp / LinkedIn / copy-link sharing.
+
+## Page editor: adding blocks
+
+Use **+ Add block** in the bottom editor bar (adds at the end), the **+** button between blocks, or **+ Add your first block** on an empty page.

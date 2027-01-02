@@ -62,7 +62,11 @@ export type Industry = {
 };
 export type Blog = {
   slug: string; title: string; type: 'news' | 'insight'; excerpt?: string; content: string[]; coverImage?: string;
-  author?: string; publishedAt: string; seo?: Seo;
+  author?: string; publishedAt: string; seo?: Seo; tags?: string[];
+  featured?: boolean; coverAlt?: string; coverCaption?: string;
+  articleImages?: { image?: string; alt?: string; caption?: string; wide?: boolean }[];
+  gallery?: { image?: string; caption?: string }[];
+  related?: Blog[];
 };
 export type Job = {
   slug: string; title: string; department?: string; location?: string; employmentType?: string; summary?: string;

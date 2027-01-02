@@ -150,6 +150,12 @@ export const Blog = def(
       excerpt: String,
       content: [String],
       coverImage: String,
+      coverAlt: String,
+      coverCaption: String,
+      featured: { type: Boolean, default: false, index: true },
+      // Photos placed in the article body with a paragraph such as [[image 1]].
+      articleImages: [{ _id: false, image: String, alt: String, caption: String, wide: Boolean }],
+      gallery: [{ _id: false, image: String, caption: String }],
       author: String,
       tags: [String],
       publishedAt: { type: Date, default: Date.now, index: true },

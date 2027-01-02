@@ -62,7 +62,7 @@ router.get('/*', async (req, res, next) => {
         image: item.seo?.ogImage || item.coverImage || item.image, noIndex: item.seo?.noIndex, canonical: item.seo?.canonicalUrl,
         type: kind === 'news' || kind === 'insights' ? 'article' : 'website',
         intro: item.summary || item.excerpt,
-        body: lines(Array.isArray(text) ? text : [text]),
+        body: lines((Array.isArray(text) ? text : [text]).filter((l) => !/^\s*\[\[image\s+\d+\]\]\s*$/i.test(String(l)))),
         jsonLd: kind === 'insights' || kind === 'news'
           ? { '@context': 'https://schema.org', '@type': 'Article', headline: item.title, ...(item.author ? { author: { '@type': 'Person', name: item.author } } : {}), ...(item.publishedAt ? { datePublished: new Date(item.publishedAt).toISOString() } : {}) }
           : kind === 'services' ? { '@context': 'https://schema.org', '@type': 'Service', name: item.title, ...(settings.company?.name ? { provider: { '@type': 'Organization', name: settings.company.name } } : {}) } : undefined,

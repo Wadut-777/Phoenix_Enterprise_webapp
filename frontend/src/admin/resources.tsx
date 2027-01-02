@@ -141,12 +141,19 @@ export const resources: Record<string, Cfg> = {
     defaults: { type: 'news', publishState: 'draft', publishedAt: new Date().toISOString() },
     fields: [
       text('title', 'Title'), slug, { key: 'type', label: 'Section', type: 'select', options: [{ value: 'news', label: 'News & updates' }, { value: 'insight', label: 'Insights (blog)' }] },
+      { key: 'featured', label: 'Featured story', type: 'bool', help: 'Featured stories are shown large at the top of the news list.' },
       { key: 'excerpt', label: 'Excerpt', type: 'textarea' }, { key: 'coverImage', label: 'Cover image', type: 'image' },
-      text('author', 'Author'), { key: 'content', label: 'Content (paragraphs)', type: 'paras', help: 'Start a paragraph with "## " for a sub-heading or "- " for a bullet.' },
-      { key: 'tags', label: 'Tags', type: 'tags' }, { key: 'publishedAt', label: 'Publish date', type: 'datetime' }, ...publishReview, seo,
+      text('coverAlt', 'Cover image description (alt text)', { help: 'Describes the photo for screen readers and search engines.' }), text('coverCaption', 'Cover image caption (optional)'),
+      text('author', 'Author'),
+      { key: 'content', label: 'Content (paragraphs)', type: 'paras', help: 'Start a paragraph with "## " for a sub-heading or "- " for a bullet. To place a photo from "Photos inside the article" below, write [[image 1]] (or 2, 3 …) as its own paragraph.' },
+      { key: 'articleImages', label: 'Photos inside the article', type: 'list', itemLabel: 'Photo', fields: [
+        { key: 'image', label: 'Photo', type: 'image' }, text('alt', 'Description (alt text)'), text('caption', 'Caption (optional)'), { key: 'wide', label: 'Full width', type: 'bool' },
+      ] },
+      { key: 'gallery', label: 'Photo gallery at the end of the article', type: 'list', itemLabel: 'Photo', fields: [{ key: 'image', label: 'Photo', type: 'image' }, text('caption', 'Caption (optional)')] },
+      { key: 'tags', label: 'Tags', type: 'tags', help: 'Used for related stories.' }, { key: 'publishedAt', label: 'Publish date', type: 'datetime' }, ...publishReview, seo,
     ],
     columns: [
-      { label: 'Title', render: (i) => <strong>{i.title}</strong> }, { label: 'Section', render: (i) => i.type },
+      { label: 'Title', render: (i) => <strong>{i.title}{i.featured ? ' ★' : ''}</strong> }, { label: 'Section', render: (i) => i.type },
       { label: 'Status', render: state }, { label: 'Date', render: (i) => fmtDate(i.publishedAt) },
     ],
     filter: { key: 'type', label: 'Section', options: [{ value: 'news', label: 'News' }, { value: 'insight', label: 'Insights' }] },

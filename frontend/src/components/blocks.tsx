@@ -1166,11 +1166,16 @@ export function BlockRenderer({ blocks }: { blocks: Block[] }) {
                 <VisibilityChip style={b.style} />
                 {C ? <C p={b.props || {}} style={b.style} id={b.id} /> : <Placeholder>Unknown block type “{b.type}”.</Placeholder>}
               </EditFrame>
-              <InsertBar index={i + 1} />
+              <InsertBar index={i + 1} last={i === tops.length - 1} />
             </Fragment>
           );
         })}
-        {!tops.length && <Placeholder>This page is empty. Use “Add block” to start building.</Placeholder>}
+        {!tops.length && (
+          <div className="container-site py-16 text-center">
+            <p className="text-concrete">This page is empty.</p>
+            <button type="button" onClick={() => edit.requestAdd(0)} className="mt-4 bg-ember px-6 py-3 text-sm font-semibold text-white hover:bg-ember-dark">+ Add your first block</button>
+          </div>
+        )}
       </div>
     </KidsCtx.Provider>
   );

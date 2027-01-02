@@ -117,14 +117,20 @@ router.get('/industries/:slug', wrap(async (req, res) => {
 router.get('/blogs', wrap(async (req, res) => {
   const filter = { ...liveFilter() };
   if (req.query.type === 'news' || req.query.type === 'insight') filter.type = req.query.type;
-  const items = await Blog.find(filter).select('-content').sort({ publishedAt: -1 }).limit(50).lean();
+  const items = await Blog.find(filter).select('-content -articleImages -gallery').sort({ featured: -1, publishedAt: -1 }).limit(50).lean();
   res.json({ items });
 }));
 
 router.get('/blogs/:slug', wrap(async (req, res) => {
   const post = await Blog.findOne({ slug: slugParam(req.params.slug), ...liveFilter() }).lean();
   if (!post) return notFound(res);
-  res.json(post);
+  // Related stories: same section, most shared tags first, then newest.
+  const pool = await Blog.find({ ...liveFilter(), type: post.type, _id: { $ne: post._id } })
+    .select('slug title type excerpt coverImage coverAlt publishedAt tags').sort({ publishedAt: -1 }).limit(40).lean();
+  const mine = new Set((post.tags || []).map((t) => String(t).toLowerCase()));
+  const score = (b) => (b.tags || []).filter((t) => mine.has(String(t).toLowerCase())).length;
+  const related = pool.map((b, i) => ({ b, i, s: score(b) })).sort((x, y) => y.s - x.s || x.i - y.i).slice(0, 3).map((x) => x.b);
+  res.json({ ...post, related });
 }));
 
 // ---- Notices & tenders ---------------------------------------------------

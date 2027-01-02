@@ -135,18 +135,20 @@ export function ChildFrame({ block, first, last, children }: { block: Block; fir
   );
 }
 
-export function InsertBar({ index }: { index: number }) {
+export function InsertBar({ index, last }: { index: number; last?: boolean }) {
   const edit = useEdit()!;
   return (
-    <div className="group/ins relative z-20 h-0">
+    <div className="group/ins relative z-20 flex h-8 items-center justify-center">
+      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-ember/25 transition-colors group-hover/ins:bg-ember" />
       <button
         type="button"
         onClick={() => edit.requestAdd(index)}
-        className="absolute left-1/2 top-0 hidden h-8 -translate-x-1/2 -translate-y-1/2 items-center gap-2 bg-ember px-4 text-xs font-semibold text-white shadow-card group-hover/ins:flex hover:flex focus-visible:flex"
+        aria-label="Add block here"
+        className="relative flex h-6 items-center gap-1 rounded-full bg-ember/80 px-3 text-xs font-semibold text-white shadow-card transition-all hover:bg-ember focus-visible:bg-ember max-md:bg-ember"
       >
-        + Add block here
+        <span aria-hidden>+</span>
+        <span className={last ? '' : 'hidden group-hover/ins:inline max-md:hidden'}>Add block</span>
       </button>
-      <div className="absolute inset-x-0 -top-3 h-6" />
     </div>
   );
 }
