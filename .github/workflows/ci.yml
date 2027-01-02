@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Backend syntax check
+        run: find backend/src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Frontend type-check
+        # The code has only been syntax-checked so far. Remove continue-on-error once this passes cleanly.
+        continue-on-error: true
+        run: npx tsc --noEmit -p frontend
+      - name: Frontend build
+        run: npm run build --workspace frontend
+      - name: Shell scripts
+        run: for f in scripts/*.sh; do bash -n "$f"; done

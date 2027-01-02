@@ -13,6 +13,7 @@ import publicRoutes from './routes/public.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import seoRoutes from './routes/seo.js';
+import prerenderRoutes from './routes/prerender.js';
 import { runAlerts } from './lib/alerts.js';
 import { mailEnabled } from './lib/mail.js';
 
@@ -64,6 +65,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', publicRoutes);
 app.use('/', seoRoutes);
+app.use('/prerender', prerenderRoutes);
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 

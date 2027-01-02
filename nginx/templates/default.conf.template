@@ -1,5 +1,12 @@
 # Edge reverse proxy. ${DOMAIN} is substituted by the nginx image at start-up.
 
+# Crawlers and link-preview bots (only for page URLs, never for JS/CSS/image files) get server-rendered
+# titles, descriptions and content from the API instead of the empty single-page-app shell.
+map "$http_user_agent|$uri" $prerender {
+  default 0;
+  "~*(googlebot|bingbot|duckduckbot|yandexbot|baiduspider|applebot|facebookexternalhit|twitterbot|linkedinbot|slackbot|whatsapp|telegrambot)[^|]*\|[^.]*$" 1;
+}
+
 server {
   listen 80;
   server_name ${DOMAIN};
@@ -49,7 +56,15 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
   }
 
+  location /__prerender/ {
+    internal;
+    proxy_pass http://backend:5000/prerender/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
   location / {
+    if ($prerender) { rewrite ^(.*)$ /__prerender$1 last; }
     proxy_pass http://frontend:80;
     proxy_set_header Host $host;
   }
